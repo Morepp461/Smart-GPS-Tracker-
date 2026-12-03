@@ -5,7 +5,6 @@
     <!-- Location permissions for real-time GPS tracking -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
     <!-- Foreground service for continuous tracking while screen off or in background -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
