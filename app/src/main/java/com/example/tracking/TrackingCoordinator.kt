@@ -264,7 +264,7 @@ class TrackingCoordinator(
                     currentAltitudeMeters = lastValid?.altitudeMeters,
                     estimatedCaloriesKcal = journey.estimatedCaloriesKcal,
                     validSampleCount = validSamples.size,
-                    rejectedSampleCount = allSamples.size - validSamples.size,
+                    rejectedSampleCount = allSamples.count { !it.isValid },
                     routePoints = routePoints,
                     lastFixLatitude = lastValidLat,
                     lastFixLongitude = lastValidLon,
