@@ -19,9 +19,9 @@ object JourneyModeStatistics {
      * both samples belong to the same ACTIVE segment. Pauses, mode changes,
      * recovery boundaries and long GPS gaps are never bridged.
      *
-     * Legacy single-mode journeys without segment records retain their
-     * stored journey distance. Multi-mode journeys without usable samples
-     * do not receive an invented duration-based distance allocation.
+     * Legacy journeys without segment records retain their stored primary
+     * mode and distance. Multi-mode journeys without usable samples do not
+     * receive an invented duration-based distance allocation.
      */
     fun calculate(
         journeys: List<JourneyEntity>,
@@ -31,7 +31,7 @@ object JourneyModeStatistics {
         val countByMode = mutableMapOf<TransportMode, Int>()
         val distanceByMode = mutableMapOf<TransportMode, Double>()
 
-        journeys.forEach { journey ->
+        journeys.forEach journeyLoop@{ journey ->
             val activeSegments = allSegments
                 .filter { it.journeyId == journey.id && it.segmentType == "ACTIVE" }
                 .sortedBy { it.startTimestampMs }
@@ -41,7 +41,7 @@ object JourneyModeStatistics {
                     (countByMode[journey.transportMode] ?: 0) + 1
                 distanceByMode[journey.transportMode] =
                     (distanceByMode[journey.transportMode] ?: 0.0) + journey.totalDistanceMeters
-                return@pairLoop
+                return@journeyLoop
             }
 
             activeSegments.map { it.transportMode }.distinct().forEach { mode ->
@@ -60,12 +60,12 @@ object JourneyModeStatistics {
                     distanceByMode[onlyMode] =
                         (distanceByMode[onlyMode] ?: 0.0) + journey.totalDistanceMeters
                 }
-                return@forEach
+                return@journeyLoop
             }
 
             journeySamples.zipWithNext().forEach pairLoop@{ (previous, current) ->
                 val deltaMs = current.timestampMs - previous.timestampMs
-                if (deltaMs <= 0L || deltaMs > MAX_ROUTE_GAP_MS) return@forEach
+                if (deltaMs <= 0L || deltaMs > MAX_ROUTE_GAP_MS) return@pairLoop
 
                 // Choosing the latest matching segment handles a boundary sample
                 // shared by adjacent segments: the next pair belongs to the new one.
@@ -73,7 +73,7 @@ object JourneyModeStatistics {
                     previous.timestampMs >= candidate.startTimestampMs &&
                         current.timestampMs <=
                         (candidate.endTimestampMs ?: Long.MAX_VALUE)
-                } ?: return@forEach
+                } ?: return@pairLoop
 
                 val distanceMeters = DistanceCalculator.haversineDistanceMeters(
                     previous.latitude,
@@ -81,7 +81,7 @@ object JourneyModeStatistics {
                     current.latitude,
                     current.longitude
                 )
-                if (!distanceMeters.isFinite() || distanceMeters <= 0.0) return@forEach
+                if (!distanceMeters.isFinite() || distanceMeters <= 0.0) return@pairLoop
 
                 distanceByMode[segment.transportMode] =
                     (distanceByMode[segment.transportMode] ?: 0.0) + distanceMeters
