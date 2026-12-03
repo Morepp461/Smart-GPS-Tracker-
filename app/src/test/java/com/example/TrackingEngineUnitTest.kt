@@ -98,6 +98,27 @@ class TrackingEngineUnitTest {
     }
 
     @Test
+    fun `auto paused duration is included in total and stopped time without double counting`() {
+        var fakeClockMs = 5_000L
+        val timer = JourneyTimer { fakeClockMs }
+
+        timer.startNew()
+        timer.setMoving(true)
+        fakeClockMs += 12_000L
+        timer.pauseAuto()
+        fakeClockMs += 18_000L
+        timer.resume()
+        timer.setMoving(true)
+        fakeClockMs += 10_000L
+
+        val snapshot = timer.stop()
+        assertEquals(22_000L, snapshot.movingTimeMs)
+        assertEquals(18_000L, snapshot.autoPausedTimeMs)
+        assertEquals(18_000L, snapshot.stoppedTimeMs)
+        assertEquals(40_000L, snapshot.totalDurationMs)
+    }
+
+    @Test
     fun `auto pause controller resists single drift point and pauses only after sustained stillness`() {
         val controller = AutoPauseController(
             stationaryDelayMs = 20_000L,
