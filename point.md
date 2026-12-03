@@ -1231,7 +1231,7 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 
 ## Source of truth
 - PRD utama tetap menjadi source of truth: `public/assets/aistudio/Smart_GPS_Tracker_PRD_06ce8e98.md`.
-- File PRD di repo sudah dibandingkan dengan upload sumber proyek `Smart_GPS_Tracker_PRD.md`; isinya identik. PRD tidak diubah.
+- File PRD di repo berawal identik dengan upload sumber proyek `Smart_GPS_Tracker_PRD.md`. Setelah persetujuan eksplisit pemilik produk, Section 28 repo PRD mencatat perubahan resmi configurable notification cadence; file upload proyek tetap menjadi baseline awal.
 - `point.md` adalah backlog dan acceptance tracker. Status checklist di Section 8 memakai [x] untuk terverifikasi, [~] untuk sudah diimplementasikan tetapi belum lolos device QA, dan [ ] untuk belum selesai.
 
 ## Implementasi terbaru pada branch `fix/smart-gps-final-ci`
@@ -1265,7 +1265,7 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 # 17. User-requested refinement — notification cadence and Liquid Glass
 
 ## Notification cadence
-- Added five persistent DataStore options: every 1 minute, 5 minutes, 10 minutes, 30 minutes, and 1 hour.
+- Added five persistent DataStore options: every 1 minute, 5 minutes, 10 minutes, 30 minutes, and 1 hour. The approved change is documented in repository PRD Section 28.
 - The ongoing notification is still a single notification ID; periodic refreshes update the existing notification rather than posting new notifications.
 - Periodic refresh cadence is calculated from journey elapsed duration and the selected interval. Changing the interval during an active journey immediately refreshes the current notification and starts the next interval from the current elapsed-time bucket.
 - State transitions (pause, resume, stop, GPS/provider changes) continue to refresh the notification immediately, independent of the selected periodic cadence.
