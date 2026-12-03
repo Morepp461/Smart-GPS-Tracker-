@@ -544,7 +544,7 @@ class TrackingCoordinator(
                 return@withLock
             }
 
-            var validation = locationValidator.validate(
+            val validation = locationValidator.validate(
                 fix = fix,
                 mode = cur.currentMode,
                 profile = currentPreferences.gpsProfile
@@ -773,6 +773,7 @@ class TrackingCoordinator(
                     }
                     _state.value = _state.value.copy(status = JourneyStatus.PAUSED_AUTO, currentSpeedKmh = 0.0)
                     updateNotificationNow()
+                    WidgetUpdater.refreshWidgets(appContext, _state.value)
                 }
             }
 
