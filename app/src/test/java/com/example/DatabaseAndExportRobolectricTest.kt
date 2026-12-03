@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.database.JourneyRepository
+import com.example.database.recordedRouteSamples
 import com.example.database.LocationSampleEntity
 import com.example.database.SmartGpsDatabase
 import com.example.export.ExportManager
