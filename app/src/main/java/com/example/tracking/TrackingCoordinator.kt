@@ -150,6 +150,7 @@ class TrackingCoordinator(
                     startTimeMs = nowMs
                 )
                 timer.startNew()
+                locationTracker.setMovingState(false)
                 try {
                     startForegroundTrackingService()
                 } catch (_: Exception) {
@@ -233,6 +234,7 @@ class TrackingCoordinator(
                     manualPausedMs = journey.manualPausedTimeMs,
                     autoPausedMs = journey.autoPausedTimeMs
                 )
+                locationTracker.setMovingState(false)
                 repository.updateJourney(journey.copy(status = recoveredStatus))
                 repository.switchSegment(
                     journeyId = journey.id,
@@ -345,6 +347,7 @@ class TrackingCoordinator(
                 val nowMs = System.currentTimeMillis()
                 timer.pauseManual()
                 autoPauseController.reset()
+                locationTracker.setMovingState(false)
                 cur.journeyId?.let { id ->
                     repository.switchSegment(id, "PAUSED_MANUAL", cur.currentMode, cur.customModeName, nowMs)
                 }
@@ -380,6 +383,7 @@ class TrackingCoordinator(
                 val nowMs = System.currentTimeMillis()
                 timer.resume()
                 autoPauseController.reset()
+                locationTracker.setMovingState(false)
                 // Re-anchor after any user-controlled pause so movement during the
                 // paused interval can never be added to the resumed journey.
                 locationValidator.reset()
@@ -569,6 +573,9 @@ class TrackingCoordinator(
 
             if (updatedStatus == JourneyStatus.TRACKING && stationaryEvidence) {
                 timer.setMoving(validation.isMovingSample)
+                locationTracker.setMovingState(validation.isMovingSample)
+            } else if (updatedStatus == JourneyStatus.PAUSED_AUTO) {
+                locationTracker.setMovingState(false)
             }
 
             // Store accepted samples only when they belong to the recorded route.
@@ -694,6 +701,7 @@ class TrackingCoordinator(
             val fixAgeMs = lastRawFix?.let { nowMs - it.timestampMs } ?: Long.MAX_VALUE
             val freshSpeed = if (fixAgeMs > 12_000L && cur.status == JourneyStatus.TRACKING) {
                 timer.setMoving(false)
+                locationTracker.setMovingState(false)
                 null
             } else {
                 cur.currentSpeedKmh
