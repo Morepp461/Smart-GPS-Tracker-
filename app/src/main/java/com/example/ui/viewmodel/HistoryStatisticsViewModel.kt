@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,21 +74,25 @@ class HistoryStatisticsViewModel(application: Application) : AndroidViewModel(ap
 
     val aggregateStatistics: StateFlow<AggregateStatistics> = combine(
         completedJourneys,
-        repository.allSegments,
-        repository.allSamples
-    ) { list, segments, samples ->
-        if (list.isEmpty()) {
+        repository.allSegments
+    ) { journeys, segments ->
+        journeys to segments
+    }.map { (journeys, segments) ->
+        if (journeys.isEmpty()) {
             AggregateStatistics()
         } else {
-            val totalDist = list.sumOf { it.totalDistanceMeters }
-            val totalDur = list.sumOf { it.totalDurationMs }
-            val totalMoving = list.sumOf { it.movingTimeMs }
+            // Fetch completed journey samples only when the completed journey/segment
+            // set changes, not on every GPS sample while a live journey is recording.
+            val samples = repository.getSamplesForCompletedJourneys()
+            val totalDist = journeys.sumOf { it.totalDistanceMeters }
+            val totalDur = journeys.sumOf { it.totalDurationMs }
+            val totalMoving = journeys.sumOf { it.movingTimeMs }
             val avgMoving = DistanceCalculator.calculateAverageSpeedKmh(totalDist, totalMoving)
-            val maxSpd = list.maxOf { it.maxSpeedKmh }
-            val cals = list.sumOf { it.estimatedCaloriesKcal }
-            val modeMetrics = JourneyModeStatistics.calculate(list, segments, samples)
+            val maxSpd = journeys.maxOf { it.maxSpeedKmh }
+            val cals = journeys.sumOf { it.estimatedCaloriesKcal }
+            val modeMetrics = JourneyModeStatistics.calculate(journeys, segments, samples)
             AggregateStatistics(
-                journeyCount = list.size,
+                journeyCount = journeys.size,
                 totalDistanceMeters = totalDist,
                 totalDurationMs = totalDur,
                 totalMovingTimeMs = totalMoving,
