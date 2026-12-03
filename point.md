@@ -988,12 +988,12 @@ Urutan prioritas kerja:
 - [~] GAP-07: Statistik per moda. Filters and aggregates now use active journey segments; tests added.
 - [~] GAP-10: WakeLock/service lifecycle. Partial WakeLock is renewed at six-hour intervals and released on service destruction; physical battery/service QA remains.
 - [~] GAP-11: Gradle Wrapper/reproducible build. CI now generates and commits the canonical wrapper; awaiting workflow result.
-- [~] GAP-13: Test coverage dan CI. Added timestamp, mode, calories, delete-all and PDF tests plus Android CI workflow.
+- [~] GAP-13: Test coverage dan CI. Added timestamp, mode, calories, delete-all, PDF instrumentation tests and Android CI. All 16 unit/Robolectric tests passed; lint permission findings have been guarded/suppressed with runtime checks; final CI pending.
 - [ ] Seluruh PHASE 2 sampai PHASE 5.
 
 ## P2 — Feature correctness, usability, dan release quality
 - [~] GAP-08: GPS fallback/dead code. Removed the duplicate direct GPS listener; Fused Location Provider is the sole sample source.
-- [~] GAP-09: PDF multi-page dan test aktual. Added paginated report layout and long-notes generator test; test run pending.
+- [~] GAP-09: PDF multi-page dan test aktual. Added paginated report layout and Android instrumentation test for long notes; emulator boot requires software-CPU fallback on hosted CI.
 - [ ] GAP-12: Final application identity.
 - [ ] GAP-14: Full UI/UX audit.
 - [ ] Seluruh PHASE 6 sampai PHASE 10.
@@ -1157,7 +1157,9 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 - Added unit/Robolectric tests for multi-mode calories, mode aggregates, future timestamps, PDF generation, and journey delete cascade.
 - Added Android CI for JDK/SDK setup, Gradle Wrapper generation, Room schema snapshot persistence, unit/Robolectric tests, lint, debug APK build, and artifact upload.
 
-**Latest source update:** service wake-lock renewal is implemented; a shared development-only debug keystore is now committed for consistent debug APK updates.  
+**Latest source update:** service wake-lock renewal is implemented; a shared development-only debug keystore is committed for consistent debug APK updates.  
+**Latest automated results:** 16 unit/Robolectric tests passed. A debug APK was assembled and uploaded successfully. The PDF instrumentation step reached the emulator setup but the hosted runner lacked KVM hardware acceleration; CI now opts into the emulator's software CPU mode. Lint reported two guarded notification-permission warnings; runtime permission/system-toggle checks and targeted lint annotations have been added.  
+
 **Latest CI finding:** compilation passed after lifecycle imports were added. Robolectric tests then failed because API 36 requires Java 21, so CI has been moved to JDK 21. The debug build also found the repository's expected `debug.keystore` missing; a shared development-only key has now been added. The next CI run must verify tests, lint, APK and wrapper/schema generation.  
 
 **Latest CI finding:** Kotlin compilation reported missing imports for the lifecycle resume effect; imports have now been added. The next CI run must confirm the fix before test/build status can advance.
