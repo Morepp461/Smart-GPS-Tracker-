@@ -269,8 +269,8 @@ fun JourneyDetailScreen(
                         )
                         MetricStatTile(
                             label = stringResource(R.string.metric_max_speed),
-                            value = Formatters.formatSpeedKmh(journey.maxSpeedKmh),
-                            unit = unitKmh,
+                            value = Formatters.formatSpeedKmh(journey.maxSpeedKmh.takeIf { it > 0.0 }, unavailable),
+                            unit = if (journey.maxSpeedKmh > 0.0) unitKmh else null,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -281,14 +281,24 @@ fun JourneyDetailScreen(
                     ) {
                         MetricStatTile(
                             label = stringResource(R.string.metric_avg_speed_moving),
-                            value = Formatters.formatSpeedKmh(journey.averageSpeedMovingKmh),
-                            unit = unitKmh,
+                            value = Formatters.formatSpeedKmh(
+                                journey.averageSpeedMovingKmh.takeIf {
+                                    journey.totalDistanceMeters > 0.0 && journey.movingTimeMs > 1_000L
+                                },
+                                unavailable
+                            ),
+                            unit = if (journey.totalDistanceMeters > 0.0 && journey.movingTimeMs > 1_000L) unitKmh else null,
                             modifier = Modifier.weight(1f)
                         )
                         MetricStatTile(
                             label = stringResource(R.string.metric_avg_speed_total),
-                            value = Formatters.formatSpeedKmh(journey.averageSpeedTotalKmh),
-                            unit = unitKmh,
+                            value = Formatters.formatSpeedKmh(
+                                journey.averageSpeedTotalKmh.takeIf {
+                                    journey.totalDistanceMeters > 0.0 && journey.totalDurationMs > 1_000L
+                                },
+                                unavailable
+                            ),
+                            unit = if (journey.totalDistanceMeters > 0.0 && journey.totalDurationMs > 1_000L) unitKmh else null,
                             modifier = Modifier.weight(1f)
                         )
                     }
