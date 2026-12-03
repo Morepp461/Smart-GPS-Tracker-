@@ -373,10 +373,11 @@ class TrackingCoordinator(
                         cur.totalDistanceMeters,
                         finalSnap.totalDurationMs
                     )
-                    val calories = DistanceCalculator.estimateCaloriesKcal(
-                        cur.currentMode,
-                        finalSnap.movingTimeMs,
-                        cur.totalDistanceMeters
+                    val calories = DistanceCalculator.estimateCaloriesBySegments(
+                        segments = repository.getSegments(journeyId),
+                        movingTimeMs = finalSnap.movingTimeMs,
+                        distanceMeters = cur.totalDistanceMeters,
+                        asOfTimestampMs = endMs
                     )
                     val existing = repository.getJourneyDetails(journeyId)?.journey
                     if (existing != null) {
@@ -528,7 +529,12 @@ class TrackingCoordinator(
             val snap = timer.snapshot()
             val avgMoving = DistanceCalculator.calculateAverageSpeedKmh(newDistance, snap.movingTimeMs)
             val avgTotal = DistanceCalculator.calculateAverageSpeedKmh(newDistance, snap.totalDurationMs)
-            val calories = DistanceCalculator.estimateCaloriesKcal(cur.currentMode, snap.movingTimeMs, newDistance)
+            val calories = DistanceCalculator.estimateCaloriesBySegments(
+                segments = repository.getSegments(journeyId),
+                movingTimeMs = snap.movingTimeMs,
+                distanceMeters = newDistance,
+                asOfTimestampMs = fix.timestampMs
+            )
 
             _state.value = cur.copy(
                 status = updatedStatus,
@@ -721,7 +727,7 @@ class TrackingCoordinator(
         )
     }
 
-    private fun publishTimerSnapshot(
+    private suspend fun publishTimerSnapshot(
         currentSpeedOverride: Double? = _state.value.currentSpeedKmh,
         gpsStatusOverride: GpsStatus = _state.value.gpsStatus,
         locationEnabled: Boolean = _state.value.isLocationEnabled,
@@ -731,7 +737,14 @@ class TrackingCoordinator(
         val snap = timer.snapshot()
         val avgMoving = DistanceCalculator.calculateAverageSpeedKmh(cur.totalDistanceMeters, snap.movingTimeMs)
         val avgTotal = DistanceCalculator.calculateAverageSpeedKmh(cur.totalDistanceMeters, snap.totalDurationMs)
-        val calories = DistanceCalculator.estimateCaloriesKcal(cur.currentMode, snap.movingTimeMs, cur.totalDistanceMeters)
+        val calories = cur.journeyId?.let { journeyId ->
+            DistanceCalculator.estimateCaloriesBySegments(
+                segments = repository.getSegments(journeyId),
+                movingTimeMs = snap.movingTimeMs,
+                distanceMeters = cur.totalDistanceMeters,
+                asOfTimestampMs = System.currentTimeMillis()
+            )
+        } ?: 0.0
         _state.value = cur.copy(
             status = snap.status,
             gpsStatus = gpsStatusOverride,
