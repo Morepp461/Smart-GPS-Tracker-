@@ -1,5 +1,6 @@
 package com.example.database
 
+import androidx.room.withTransaction
 import com.example.model.JourneyStatus
 import com.example.model.TransportMode
 import kotlinx.coroutines.flow.Flow
@@ -11,10 +12,12 @@ data class JourneyDetails(
 )
 
 class JourneyRepository(
-    private val journeyDao: JourneyDao,
-    private val sampleDao: LocationSampleDao,
-    private val segmentDao: JourneySegmentDao
+    private val database: SmartGpsDatabase
 ) {
+    private val journeyDao = database.journeyDao()
+    private val sampleDao = database.locationSampleDao()
+    private val segmentDao = database.journeySegmentDao()
+
     val completedJourneys: Flow<List<JourneyEntity>> = journeyDao.observeCompletedJourneys()
     val allJourneys: Flow<List<JourneyEntity>> = journeyDao.observeAllJourneys()
     val allSegments: Flow<List<JourneySegmentEntity>> = segmentDao.observeAllSegments()
@@ -33,26 +36,28 @@ class JourneyRepository(
         customModeName: String?,
         startTimestampMs: Long
     ): Long {
-        val journeyId = journeyDao.insert(
-            JourneyEntity(
-                name = name,
-                transportMode = mode,
-                customModeName = customModeName,
-                startTimestampMs = startTimestampMs,
-                status = JourneyStatus.TRACKING,
-                lastUpdatedAtMs = startTimestampMs
+        return database.withTransaction {
+            val journeyId = journeyDao.insert(
+                JourneyEntity(
+                    name = name,
+                    transportMode = mode,
+                    customModeName = customModeName,
+                    startTimestampMs = startTimestampMs,
+                    status = JourneyStatus.TRACKING,
+                    lastUpdatedAtMs = startTimestampMs
+                )
             )
-        )
-        segmentDao.insert(
-            JourneySegmentEntity(
-                journeyId = journeyId,
-                segmentType = "ACTIVE",
-                transportMode = mode,
-                customModeName = customModeName,
-                startTimestampMs = startTimestampMs
+            segmentDao.insert(
+                JourneySegmentEntity(
+                    journeyId = journeyId,
+                    segmentType = "ACTIVE",
+                    transportMode = mode,
+                    customModeName = customModeName,
+                    startTimestampMs = startTimestampMs
+                )
             )
-        )
-        return journeyId
+            journeyId
+        }
     }
 
     suspend fun getJourneyDetails(journeyId: Long): JourneyDetails? {
@@ -85,16 +90,18 @@ class JourneyRepository(
         customModeName: String?,
         timestampMs: Long
     ) {
-        segmentDao.closeOpenSegments(journeyId, timestampMs)
-        segmentDao.insert(
-            JourneySegmentEntity(
-                journeyId = journeyId,
-                segmentType = segmentType,
-                transportMode = mode,
-                customModeName = customModeName,
-                startTimestampMs = timestampMs
+        database.withTransaction {
+            segmentDao.closeOpenSegments(journeyId, timestampMs)
+            segmentDao.insert(
+                JourneySegmentEntity(
+                    journeyId = journeyId,
+                    segmentType = segmentType,
+                    transportMode = mode,
+                    customModeName = customModeName,
+                    startTimestampMs = timestampMs
+                )
             )
-        )
+        }
     }
 
     suspend fun closeOpenSegments(journeyId: Long, timestampMs: Long) {
