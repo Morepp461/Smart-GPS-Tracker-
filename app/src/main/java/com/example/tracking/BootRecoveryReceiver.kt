@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import com.example.database.SmartGpsDatabase
 import com.example.notification.TrackingNotificationManager
-import com.example.tracking.ActiveTrackingState
 import com.example.settings.SettingsRepository
 import com.example.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
