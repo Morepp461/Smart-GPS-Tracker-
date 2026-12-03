@@ -309,6 +309,10 @@ class TrackingCoordinator(
                 val nowMs = System.currentTimeMillis()
                 timer.resume()
                 autoPauseController.reset()
+                // Re-anchor after any user-controlled pause so movement during the
+                // paused interval can never be added to the resumed journey.
+                locationValidator.reset()
+                lastRawFix = null
                 cur.journeyId?.let { id ->
                     repository.switchSegment(id, "ACTIVE", cur.currentMode, cur.customModeName, nowMs)
                 }
@@ -495,7 +499,8 @@ class TrackingCoordinator(
                 cur.totalDistanceMeters
             }
 
-            val newRoutePoints = if (validation.isValid) {
+            val recordRouteFix = validation.isValid && updatedStatus == JourneyStatus.TRACKING
+            val newRoutePoints = if (recordRouteFix) {
                 if (startLat == null) {
                     startLat = fix.latitude
                     startLon = fix.longitude
@@ -516,7 +521,7 @@ class TrackingCoordinator(
 
             val candidateSpeed = validation.validatedSpeedKmh
             val newMaxSpeed = if (
-                validation.isValid &&
+                recordRouteFix &&
                 validation.isMovingSample &&
                 candidateSpeed != null &&
                 candidateSpeed <= cur.currentMode.maxRealisticSpeedKmh
