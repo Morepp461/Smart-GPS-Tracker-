@@ -7,6 +7,8 @@ import com.example.R
 import com.example.database.JourneyEntity
 import com.example.database.JourneyRepository
 import com.example.database.LocationSampleEntity
+import com.example.database.recordedRouteSamples
+import com.example.database.hasRouteGapBefore
 import com.example.distance.DistanceCalculator
 import com.example.location.FusedLocationTracker
 import com.example.location.LocationValidator
@@ -59,6 +61,8 @@ class TrackingCoordinator(
     private var lastPersistedSeconds: Long = 0L
     private var lastMinuteBucket: Long = 0L
     private var customName: String = ""
+    private var breakNextRouteSegment: Boolean = false
+    private var lastRecordedRouteTimestampMs: Long? = null
 
     private val _state = MutableStateFlow(ActiveTrackingState())
     val state: StateFlow<ActiveTrackingState> = _state.asStateFlow()
@@ -85,7 +89,8 @@ class TrackingCoordinator(
             WidgetUpdater.refreshWidgets(appContext, ActiveTrackingState())
             return
         }
-        val validSamples = repository.getValidSamples(unfinished.id)
+        val journeyDetails = repository.getJourneyDetails(unfinished.id)
+        val validSamples = journeyDetails?.recordedRouteSamples().orEmpty()
         if (unfinished.status != JourneyStatus.INTERRUPTED) {
             repository.markActiveJourneysInterrupted()
         }
@@ -181,48 +186,41 @@ class TrackingCoordinator(
                 currentPreferences = settingsRepository.preferencesFlow.first()
 
                 val journey = info.journey
-                val validSamples = repository.getValidSamples(journey.id)
-                val allSamples = repository.getJourneyDetails(journey.id)?.samples.orEmpty()
-                val routePoints = validSamples.map {
+                val journeyDetails = repository.getJourneyDetails(journey.id)
+                val allSamples = journeyDetails?.samples.orEmpty()
+                val validSamples = journeyDetails?.recordedRouteSamples().orEmpty()
+                val activeSegments = journeyDetails?.segments.orEmpty()
+                val routePoints = validSamples.mapIndexed { index, sample ->
+                    val previous = validSamples.getOrNull(index - 1)
                     RoutePoint(
-                        latitude = it.latitude,
-                        longitude = it.longitude,
-                        timestampMs = it.timestampMs,
-                        altitudeMeters = it.altitudeMeters,
-                        speedKmh = it.speedMps?.let { mps -> mps * 3.6 },
-                        accuracyMeters = it.horizontalAccuracyMeters
+                        latitude = sample.latitude,
+                        longitude = sample.longitude,
+                        timestampMs = sample.timestampMs,
+                        altitudeMeters = sample.altitudeMeters,
+                        speedKmh = sample.speedMps?.let { mps -> mps * 3.6 },
+                        accuracyMeters = sample.horizontalAccuracyMeters,
+                        isGapBefore = journeyDetails?.hasRouteGapBefore(sample, previous) == true
                     )
                 }
 
+                // Do not measure the interval while the app/device was interrupted.
+                // The first post-recovery fix becomes a new zero-distance anchor.
                 locationValidator.reset()
                 autoPauseController.reset()
                 val lastValid = validSamples.lastOrNull()
-                if (lastValid != null) {
-                    locationValidator.restoreLastValidFix(
-                        RawGpsFix(
-                            latitude = lastValid.latitude,
-                            longitude = lastValid.longitude,
-                            timestampMs = lastValid.timestampMs,
-                            horizontalAccuracyMeters = lastValid.horizontalAccuracyMeters,
-                            altitudeMeters = lastValid.altitudeMeters,
-                            verticalAccuracyMeters = lastValid.verticalAccuracyMeters,
-                            speedMps = lastValid.speedMps,
-                            bearingDeg = lastValid.bearingDeg
-                        )
-                    )
-                }
+                lastRecordedRouteTimestampMs = lastValid?.timestampMs
+                breakNextRouteSegment = true
 
                 startLat = journey.startLatitude ?: validSamples.firstOrNull()?.latitude
                 startLon = journey.startLongitude ?: validSamples.firstOrNull()?.longitude
-                lastValidLat = journey.endLatitude ?: lastValid?.latitude
-                lastValidLon = journey.endLongitude ?: lastValid?.longitude
+                lastValidLat = lastValid?.latitude ?: journey.endLatitude
+                lastValidLon = lastValid?.longitude ?: journey.endLongitude
                 startTimestampMs = journey.startTimestampMs
                 lastRawFix = null
                 lastPersistedSeconds = journey.totalDurationMs / 1000L
                 lastMinuteBucket = journey.totalDurationMs / 60_000L
                 customName = journey.name
 
-                val activeSegments = repository.getSegments(journey.id)
                 val latestMode = activeSegments.lastOrNull()?.transportMode ?: journey.transportMode
                 val latestCustomMode = activeSegments.lastOrNull()?.customModeName ?: journey.customModeName
 
@@ -307,8 +305,9 @@ class TrackingCoordinator(
                 notificationManager.cancelRecoveryNotification()
                 _interruptedSession.value = null
                 val journey = info.journey
-                val samples = repository.getJourneyDetails(journey.id)?.samples.orEmpty()
-                val elevation = DistanceCalculator.computeElevationStats(samples)
+                val journeyDetails = repository.getJourneyDetails(journey.id)
+                val routeSamples = journeyDetails?.recordedRouteSamples().orEmpty()
+                val elevation = DistanceCalculator.computeElevationStats(routeSamples)
                 val endTs = journey.lastUpdatedAtMs.coerceAtLeast(journey.startTimestampMs)
                 repository.closeOpenSegments(journey.id, endTs)
                 repository.updateJourney(
@@ -388,6 +387,7 @@ class TrackingCoordinator(
                 // paused interval can never be added to the resumed journey.
                 locationValidator.reset()
                 lastRawFix = null
+                breakNextRouteSegment = true
                 cur.journeyId?.let { id ->
                     repository.switchSegment(id, "ACTIVE", cur.currentMode, cur.customModeName, nowMs)
                 }
@@ -442,8 +442,9 @@ class TrackingCoordinator(
                 val journeyId = cur.journeyId
                 if (journeyId != null) {
                     repository.closeOpenSegments(journeyId, endMs)
-                    val samples = repository.getJourneyDetails(journeyId)?.samples.orEmpty()
-                    val elevation = DistanceCalculator.computeElevationStats(samples)
+                    val journeyDetails = repository.getJourneyDetails(journeyId)
+                    val routeSamples = journeyDetails?.recordedRouteSamples().orEmpty()
+                    val elevation = DistanceCalculator.computeElevationStats(routeSamples)
                     val avgMoving = DistanceCalculator.calculateAverageSpeedKmh(
                         cur.totalDistanceMeters,
                         finalSnap.movingTimeMs
@@ -565,6 +566,7 @@ class TrackingCoordinator(
                 }
                 AutoPauseAction.TRIGGER_AUTO_RESUME -> {
                     timer.resume()
+                    breakNextRouteSegment = true
                     updatedStatus = JourneyStatus.TRACKING
                     repository.switchSegment(journeyId, "ACTIVE", cur.currentMode, cur.customModeName, fix.timestampMs)
                 }
@@ -586,6 +588,10 @@ class TrackingCoordinator(
             if (!validation.isValid || recordRouteFix) {
                 repository.insertSample(sampleEntity)
             }
+            if (recordRouteFix) {
+                breakNextRouteSegment = false
+                lastRecordedRouteTimestampMs = fix.timestampMs
+            }
 
             val newDistance = if (recordRouteFix && updatedStatus == JourneyStatus.TRACKING) {
                 cur.totalDistanceMeters + validation.distanceAddedMeters
@@ -593,6 +599,10 @@ class TrackingCoordinator(
                 cur.totalDistanceMeters
             }
 
+            val gapBeforeRouteFix = recordRouteFix && (
+                breakNextRouteSegment ||
+                    lastRecordedRouteTimestampMs?.let { fix.timestampMs - it > ROUTE_GAP_THRESHOLD_MS } == true
+                )
             val newRoutePoints = if (recordRouteFix) {
                 if (startLat == null) {
                     startLat = fix.latitude
@@ -606,7 +616,8 @@ class TrackingCoordinator(
                     timestampMs = fix.timestampMs,
                     altitudeMeters = fix.altitudeMeters,
                     speedKmh = validation.validatedSpeedKmh,
-                    accuracyMeters = fix.horizontalAccuracyMeters
+                    accuracyMeters = fix.horizontalAccuracyMeters,
+                    isGapBefore = gapBeforeRouteFix
                 )
             } else {
                 cur.routePoints
@@ -812,6 +823,8 @@ class TrackingCoordinator(
         lastPersistedSeconds = 0L
         lastMinuteBucket = 0L
         customName = journeyName
+        breakNextRouteSegment = false
+        lastRecordedRouteTimestampMs = null
 
         val locEnabled = locationTracker.isLocationEnabled()
         val hasPerm = locationTracker.hasLocationPermission()
@@ -930,5 +943,9 @@ class TrackingCoordinator(
     private fun stopForegroundTrackingService() {
         val intent = Intent(appContext, TrackingService::class.java)
         runCatching { appContext.stopService(intent) }
+    }
+
+    companion object {
+        private const val ROUTE_GAP_THRESHOLD_MS = 30_000L
     }
 }
