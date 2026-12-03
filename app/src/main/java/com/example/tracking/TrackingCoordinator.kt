@@ -776,14 +776,19 @@ class TrackingCoordinator(
                 }
             }
 
-            // Detect stale speed if no GPS fix for > 12s
+            // Read the latest state because the idle Auto Pause check above may
+            // have changed TRACKING to PAUSED_AUTO during this same tick.
+            val stateAfterPauseCheck = _state.value
             val fixAgeMs = lastRawFix?.let { nowMs - it.timestampMs } ?: Long.MAX_VALUE
-            val freshSpeed = if (fixAgeMs > 12_000L && cur.status == JourneyStatus.TRACKING) {
-                timer.setMoving(false)
-                locationTracker.setMovingState(false)
-                null
-            } else {
-                cur.currentSpeedKmh
+            val freshSpeed = when {
+                stateAfterPauseCheck.status == JourneyStatus.PAUSED_MANUAL ||
+                    stateAfterPauseCheck.status == JourneyStatus.PAUSED_AUTO -> 0.0
+                fixAgeMs > 12_000L && stateAfterPauseCheck.status == JourneyStatus.TRACKING -> {
+                    timer.setMoving(false)
+                    locationTracker.setMovingState(false)
+                    null
+                }
+                else -> stateAfterPauseCheck.currentSpeedKmh
             }
 
             val evaluatedGpsStatus = locationValidator.evaluateGpsStatus(
