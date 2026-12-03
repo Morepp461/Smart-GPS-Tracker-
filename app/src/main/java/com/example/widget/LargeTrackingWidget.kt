@@ -53,7 +53,7 @@ class LargeTrackingWidget : GlanceAppWidget() {
         val unitKmh = context.getString(R.string.unit_kmh)
         val unavailable = context.getString(R.string.unavailable)
         val currentSpeedText = snap.currentSpeedKmh?.let { "${Formatters.formatSpeedKmh(it)} $unitKmh" } ?: unavailable
-        val avgSpeedText = "${Formatters.formatSpeedKmh(snap.averageSpeedKmh)} $unitKmh"
+        val avgSpeedText = snap.averageSpeedKmh.takeIf { it > 0.0 }?.let { "${Formatters.formatSpeedKmh(it)} $unitKmh" } ?: unavailable
 
         provideContent {
             Column(
