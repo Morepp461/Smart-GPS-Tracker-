@@ -117,6 +117,13 @@ fun HomeTrackingScreen(
         )
     }
 
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        hasForegroundLocation = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+
     val fgLocationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
