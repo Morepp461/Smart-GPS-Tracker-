@@ -58,6 +58,7 @@ class TrackingCoordinator(
     private var lastValidLat: Double? = null
     private var lastValidLon: Double? = null
     private var startTimestampMs: Long = 0L
+    private var gpsAcquisitionStartedAtMs: Long = 0L
     private var lastPersistedSeconds: Long = 0L
     private var lastMinuteBucket: Long = 0L
     private var customName: String = ""
@@ -236,6 +237,7 @@ class TrackingCoordinator(
                 lastValidLat = lastValid?.latitude ?: journey.endLatitude
                 lastValidLon = lastValid?.longitude ?: journey.endLongitude
                 startTimestampMs = journey.startTimestampMs
+                gpsAcquisitionStartedAtMs = System.currentTimeMillis()
                 lastRawFix = null
                 lastPersistedSeconds = journey.totalDurationMs / 1000L
                 lastMinuteBucket = journey.totalDurationMs / 60_000L
@@ -400,6 +402,7 @@ class TrackingCoordinator(
                     return@withLock
                 }
                 val nowMs = System.currentTimeMillis()
+                gpsAcquisitionStartedAtMs = nowMs
                 timer.resume()
                 autoPauseController.reset()
                 locationTracker.setMovingState(false)
@@ -731,6 +734,7 @@ class TrackingCoordinator(
                 locationValidator.reset()
                 autoPauseController.reset()
                 lastRawFix = null
+                gpsAcquisitionStartedAtMs = nowMs
                 breakNextRouteSegment = true
             }
 
@@ -784,7 +788,7 @@ class TrackingCoordinator(
             )
             val gpsStatus = if (
                 evaluatedGpsStatus == GpsStatus.ACQUIRING &&
-                nowMs - startTimestampMs > 30_000L
+                nowMs - gpsAcquisitionStartedAtMs > GPS_ACQUISITION_TIMEOUT_MS
             ) {
                 GpsStatus.UNAVAILABLE
             } else {
@@ -849,6 +853,7 @@ class TrackingCoordinator(
                 locationValidator.reset()
                 autoPauseController.reset()
                 lastRawFix = null
+                gpsAcquisitionStartedAtMs = boundaryTimestampMs
                 breakNextRouteSegment = true
             }
 
@@ -899,6 +904,7 @@ class TrackingCoordinator(
         lastValidLat = null
         lastValidLon = null
         startTimestampMs = startTimeMs
+        gpsAcquisitionStartedAtMs = startTimeMs
         lastPersistedSeconds = 0L
         lastMinuteBucket = 0L
         customName = journeyName
@@ -1028,5 +1034,6 @@ class TrackingCoordinator(
     companion object {
         private const val ROUTE_GAP_THRESHOLD_MS = 30_000L
         private const val LOCATION_RETRY_INTERVAL_MS = 15_000L
+        private const val GPS_ACQUISITION_TIMEOUT_MS = 30_000L
     }
 }
