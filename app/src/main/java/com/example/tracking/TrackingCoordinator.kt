@@ -80,7 +80,11 @@ class TrackingCoordinator(
 
     suspend fun checkForInterruptedSession() {
         if (_state.value.isActive) return
-        val unfinished = repository.getLatestUnfinishedJourney() ?: return
+        val unfinished = repository.getLatestUnfinishedJourney()
+        if (unfinished == null) {
+            WidgetUpdater.refreshWidgets(appContext, ActiveTrackingState())
+            return
+        }
         val validSamples = repository.getValidSamples(unfinished.id)
         if (unfinished.status != JourneyStatus.INTERRUPTED) {
             repository.markActiveJourneysInterrupted()
