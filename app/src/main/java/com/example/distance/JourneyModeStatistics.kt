@@ -2,6 +2,7 @@ package com.example.distance
 
 import com.example.database.JourneyEntity
 import com.example.database.JourneySegmentEntity
+import com.example.database.LocationSampleEntity
 import com.example.model.TransportMode
 
 data class ModeJourneyMetrics(
@@ -10,51 +11,86 @@ data class ModeJourneyMetrics(
 )
 
 object JourneyModeStatistics {
+    private const val MAX_ROUTE_GAP_MS = 30_000L
+
     /**
-     * A completed journey contributes once to each mode it actually used.
-     * Its distance is apportioned across active segments by segment duration.
-     * Legacy journeys without segments fall back to their stored primary mode.
+     * A completed journey contributes once to each active transport mode.
+     * Distance is calculated from consecutive valid GPS samples only when
+     * both samples belong to the same ACTIVE segment. Pauses, mode changes,
+     * recovery boundaries and long GPS gaps are never bridged.
+     *
+     * Legacy single-mode journeys without segment records retain their
+     * stored journey distance. Multi-mode journeys without usable samples
+     * do not receive an invented duration-based distance allocation.
      */
     fun calculate(
         journeys: List<JourneyEntity>,
-        allSegments: List<JourneySegmentEntity>
+        allSegments: List<JourneySegmentEntity>,
+        allSamples: List<LocationSampleEntity>
     ): ModeJourneyMetrics {
         val countByMode = mutableMapOf<TransportMode, Int>()
         val distanceByMode = mutableMapOf<TransportMode, Double>()
 
         journeys.forEach { journey ->
-            val activeSegments = allSegments.filter {
-                it.journeyId == journey.id && it.segmentType == "ACTIVE"
-            }
+            val activeSegments = allSegments
+                .filter { it.journeyId == journey.id && it.segmentType == "ACTIVE" }
+                .sortedBy { it.startTimestampMs }
+
             if (activeSegments.isEmpty()) {
-                countByMode[journey.transportMode] = (countByMode[journey.transportMode] ?: 0) + 1
+                countByMode[journey.transportMode] =
+                    (countByMode[journey.transportMode] ?: 0) + 1
                 distanceByMode[journey.transportMode] =
                     (distanceByMode[journey.transportMode] ?: 0.0) + journey.totalDistanceMeters
                 return@forEach
             }
 
-            val durationsByMode = activeSegments.groupBy { it.transportMode }.mapValues { (_, segments) ->
-                segments.sumOf { segment ->
-                    ((segment.endTimestampMs ?: journey.endTimestampMs ?: journey.lastUpdatedAtMs) -
-                        segment.startTimestampMs).coerceAtLeast(0L)
-                }
-            }
-            val totalDuration = durationsByMode.values.sum()
-            if (totalDuration <= 0L) {
-                countByMode[journey.transportMode] = (countByMode[journey.transportMode] ?: 0) + 1
-                distanceByMode[journey.transportMode] =
-                    (distanceByMode[journey.transportMode] ?: 0.0) + journey.totalDistanceMeters
-                return@forEach
-            }
-
-            durationsByMode.forEach { (mode, durationMs) ->
+            activeSegments.map { it.transportMode }.distinct().forEach { mode ->
                 countByMode[mode] = (countByMode[mode] ?: 0) + 1
-                val apportionedDistance = journey.totalDistanceMeters *
-                    durationMs.toDouble() / totalDuration.toDouble()
-                distanceByMode[mode] = (distanceByMode[mode] ?: 0.0) + apportionedDistance
+            }
+
+            val journeySamples = allSamples
+                .asSequence()
+                .filter { it.journeyId == journey.id && it.isValid }
+                .sortedBy { it.timestampMs }
+                .toList()
+
+            if (journeySamples.size < 2) {
+                val onlyMode = activeSegments.map { it.transportMode }.distinct().singleOrNull()
+                if (onlyMode != null) {
+                    distanceByMode[onlyMode] =
+                        (distanceByMode[onlyMode] ?: 0.0) + journey.totalDistanceMeters
+                }
+                return@forEach
+            }
+
+            journeySamples.zipWithNext().forEach { (previous, current) ->
+                val deltaMs = current.timestampMs - previous.timestampMs
+                if (deltaMs <= 0L || deltaMs > MAX_ROUTE_GAP_MS) return@forEach
+
+                // Choosing the latest matching segment handles a boundary sample
+                // shared by adjacent segments: the next pair belongs to the new one.
+                val segment = activeSegments.lastOrNull { candidate ->
+                    previous.timestampMs >= candidate.startTimestampMs &&
+                        current.timestampMs <=
+                        (candidate.endTimestampMs ?: Long.MAX_VALUE)
+                } ?: return@forEach
+
+                val distanceMeters = DistanceCalculator.haversineDistanceMeters(
+                    previous.latitude,
+                    previous.longitude,
+                    current.latitude,
+                    current.longitude
+                )
+                if (!distanceMeters.isFinite() || distanceMeters <= 0.0) return@forEach
+
+                distanceByMode[segment.transportMode] =
+                    (distanceByMode[segment.transportMode] ?: 0.0) + distanceMeters
             }
         }
 
-        return ModeJourneyMetrics(countByMode = countByMode, distanceByMode = distanceByMode)
+        return ModeJourneyMetrics(
+            countByMode = countByMode,
+            distanceByMode = distanceByMode
+        )
     }
 }
