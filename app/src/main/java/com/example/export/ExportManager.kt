@@ -358,8 +358,8 @@ class ExportManager(private val context: Context) {
             resCtx.getString(R.string.metric_distance) to Formatters.formatDistanceKm(j.totalDistanceMeters),
             resCtx.getString(R.string.metric_total_duration) to Formatters.formatDurationHms(j.totalDurationMs),
             resCtx.getString(R.string.metric_moving_time) to Formatters.formatDurationHms(j.movingTimeMs),
-            resCtx.getString(R.string.metric_avg_speed_moving) to "${Formatters.formatSpeedKmh(j.averageSpeedMovingKmh.takeIf { j.totalDistanceMeters > 0.0 && j.movingTimeMs > 1_000L }, unavailable)}",
-            resCtx.getString(R.string.metric_max_speed) to "${Formatters.formatSpeedKmh(j.maxSpeedKmh.takeIf { it > 0.0 }, unavailable)}",
+            resCtx.getString(R.string.metric_avg_speed_moving) to "${Formatters.formatSpeedKmh(j.averageSpeedMovingKmh.takeIf { j.totalDistanceMeters > 0.0 && j.movingTimeMs > 1_000L }, unavailable)}${if (j.totalDistanceMeters > 0.0 && j.movingTimeMs > 1_000L) " ${resCtx.getString(R.string.unit_kmh)}" else ""}",
+            resCtx.getString(R.string.metric_max_speed) to "${Formatters.formatSpeedKmh(j.maxSpeedKmh.takeIf { it > 0.0 }, unavailable)}${if (j.maxSpeedKmh > 0.0) " ${resCtx.getString(R.string.unit_kmh)}" else ""}",
             resCtx.getString(R.string.metric_calories) to "${String.format(Locale.US, "%.0f", j.estimatedCaloriesKcal)} ${resCtx.getString(R.string.unit_kcal)}"
         )
 
@@ -409,8 +409,9 @@ class ExportManager(private val context: Context) {
             appendLine("${resCtx.getString(R.string.metric_distance)}: ${Formatters.formatDistanceKm(journey.totalDistanceMeters)}")
             appendLine("${resCtx.getString(R.string.metric_total_duration)}: ${Formatters.formatDurationHms(journey.totalDurationMs)}")
             appendLine("${resCtx.getString(R.string.metric_moving_time)}: ${Formatters.formatDurationHms(journey.movingTimeMs)}")
-            appendLine("${resCtx.getString(R.string.metric_avg_speed_moving)}: ${Formatters.formatSpeedKmh(journey.averageSpeedMovingKmh.takeIf { journey.totalDistanceMeters > 0.0 && journey.movingTimeMs > 1_000L }, resCtx.getString(R.string.unavailable))}")
-            appendLine("${resCtx.getString(R.string.metric_max_speed)}: ${Formatters.formatSpeedKmh(journey.maxSpeedKmh.takeIf { it > 0.0 }, resCtx.getString(R.string.unavailable))}")
+            val hasMovingAverage = journey.totalDistanceMeters > 0.0 && journey.movingTimeMs > 1_000L
+            appendLine("${resCtx.getString(R.string.metric_avg_speed_moving)}: ${Formatters.formatSpeedKmh(journey.averageSpeedMovingKmh.takeIf { hasMovingAverage }, resCtx.getString(R.string.unavailable))}${if (hasMovingAverage) " ${resCtx.getString(R.string.unit_kmh)}" else ""}")
+            appendLine("${resCtx.getString(R.string.metric_max_speed)}: ${Formatters.formatSpeedKmh(journey.maxSpeedKmh.takeIf { it > 0.0 }, resCtx.getString(R.string.unavailable))}${if (journey.maxSpeedKmh > 0.0) " ${resCtx.getString(R.string.unit_kmh)}" else ""}")
             append("${resCtx.getString(R.string.metric_start_time)}: ${Formatters.formatDateTime(journey.startTimestampMs, locale)}")
         }
     }
