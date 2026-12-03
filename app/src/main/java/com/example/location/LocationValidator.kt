@@ -80,6 +80,20 @@ class LocationValidator {
             return rejected(ValidationRejectionReason.NON_MONOTONIC_TIMESTAMP)
         }
 
+        // A long GPS gap is an uncertainty boundary, not a straight-line route.
+        // Re-anchor at this fix and start measuring distance only from the next fix.
+        if (deltaTimeMs > MAX_CONTINUOUS_SAMPLE_GAP_MS) {
+            lastAcceptedFix = fix
+            recentSpeedsKmh.clear()
+            val sensorSpeed = extractReliableSensorSpeedKmh(fix, mode)
+            return GpsValidationResult(
+                isValid = true,
+                isMovingSample = (sensorSpeed ?: 0.0) >= mode.movingThresholdKmh,
+                distanceAddedMeters = 0.0,
+                validatedSpeedKmh = sensorSpeed
+            )
+        }
+
         val distanceMeters = DistanceCalculator.haversineDistanceMeters(
             previous.latitude,
             previous.longitude,
@@ -172,6 +186,10 @@ class LocationValidator {
         if (abs(lat) > 90.0 || abs(lon) > 180.0) return false
         if (lat == 0.0 && lon == 0.0) return false
         return true
+    }
+
+    companion object {
+        private const val MAX_CONTINUOUS_SAMPLE_GAP_MS = 30_000L
     }
 
     private fun rejected(reason: ValidationRejectionReason): GpsValidationResult =
