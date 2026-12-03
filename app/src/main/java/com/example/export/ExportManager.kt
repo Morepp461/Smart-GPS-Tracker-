@@ -131,7 +131,6 @@ class ExportManager(private val context: Context) {
         val resCtx = LocaleHelper.localizedContext(context, language)
         val locale = LocaleHelper.resolveLocale(language)
         val j = details.journey
-        val validSamples = details.recordedRouteSamples()
 
         val pdf = PdfDocument()
         var pageNumber = 0
@@ -295,7 +294,6 @@ class ExportManager(private val context: Context) {
         val resCtx = LocaleHelper.localizedContext(context, language)
         val locale = LocaleHelper.resolveLocale(language)
         val j = details.journey
-        val validSamples = details.recordedRouteSamples()
         val unavailable = resCtx.getString(R.string.unavailable)
 
         val width = 1080
