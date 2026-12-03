@@ -1,0 +1,1135 @@
+# SMART GPS TRACKER — POINT PERBAIKAN & PENGEMBANGAN
+
+**Project:** Smart GPS Tracker  
+**Developer:** Morepp  
+**Repository:** https://github.com/Morepp461/Smart-GPS-Tracker-  
+**Target branch:** `main`  
+**Product baseline:** `public/assets/aistudio/Smart_GPS_Tracker_PRD_06ce8e98.md` dan PRD Smart GPS Tracker yang disepakati  
+**Dokumen ini:** Master backlog, audit gap, implementation roadmap, QA checklist, dan acceptance criteria.
+
+> Dokumen ini menjadi sumber kerja utama untuk seluruh perbaikan dan pengembangan Smart GPS Tracker. Semua pekerjaan harus mengikuti PRD. Jangan mengubah keputusan produk, mengurangi fitur yang diwajibkan, atau menambahkan fitur di luar scope tanpa persetujuan pemilik proyek.
+
+---
+
+## 0. Cara menggunakan dokumen ini
+
+### Status pekerjaan
+
+Gunakan status berikut pada setiap task:
+
+- [ ] **TODO** — belum dikerjakan.
+- [x] **DONE** — sudah diimplementasikan dan diverifikasi sesuai acceptance criteria.
+- [~] **IN PROGRESS** — sedang dikerjakan.
+- [!] **BLOCKED** — terhambat dependensi, akses, atau keterbatasan platform.
+- [?] **NEEDS DEVICE QA** — implementasi ada, tetapi perlu pengujian perangkat Android fisik.
+
+Jangan menandai task DONE hanya karena:
+- file atau class sudah dibuat;
+- UI sudah terlihat;
+- Gemini/AI menyatakan implementasi selesai;
+- kode berhasil dikompilasi tanpa pengujian perilaku;
+- unit test hanya menguji helper, bukan integrasi yang dimaksud.
+
+Setiap task DONE harus memiliki bukti berupa kode yang relevan, test yang dijalankan, hasil build, atau hasil pengujian perangkat. Catat keterbatasan yang belum dapat diuji.
+
+### Aturan kerja wajib
+
+1. Baca PRD dan dokumen ini sebelum mengubah kode.
+2. Audit implementasi yang sudah ada sebelum menulis ulang.
+3. Pertahankan fitur yang sudah benar dan bekerja. Hindari rewrite besar tanpa alasan teknis.
+4. Jangan menghapus, mereset, atau merusak data perjalanan pengguna.
+5. Jangan membuat data GPS, statistik, atau hasil pengujian palsu.
+6. Jangan membuat tombol atau menu yang hanya tampak berfungsi.
+7. Jangan menambahkan backend, login, analytics, iklan, cloud sync, subscription, atau fitur di luar PRD.
+8. Jangan mengirim koordinat, riwayat, maupun statistik perjalanan ke server.
+9. Semua perubahan harus disertai test yang relevan.
+10. Build dan test harus benar-benar dijalankan. Laporkan hasil aktual, bukan asumsi.
+11. Perubahan database harus memakai migration yang benar dan diuji dari schema lama.
+12. Jangan menyatakan siap produksi sebelum seluruh gate pada bagian 13 terpenuhi.
+13. Gunakan branch kerja untuk perubahan kode. Merge ke `main` hanya setelah review dan QA. Dokumen ini sendiri diminta dibuat langsung di `main`.
+14. Jika environment tidak menyediakan Android SDK, emulator, perangkat fisik, atau signing credentials, jelaskan dengan tegas apa yang belum dapat diverifikasi.
+
+---
+
+# 1. Arah produk yang tidak boleh berubah
+
+Smart GPS Tracker adalah aplikasi Android native untuk merekam perjalanan dengan GPS secara real-time, menghitung durasi dan jarak, menyimpan riwayat secara lokal, serta menyediakan statistik dan ekspor.
+
+## 1.1 Identitas dan batas produk
+
+- Nama aplikasi: **Smart GPS Tracker**
+- Developer: **Morepp**
+- Platform: Android native
+- Bahasa aplikasi: Kotlin
+- UI: Jetpack Compose
+- Arsitektur: MVVM / modular separation yang proporsional
+- Database: Room lokal
+- Preferensi: DataStore
+- Monetisasi: gratis sepenuhnya
+- Iklan: tidak ada
+- Akun/login: tidak ada
+- Penyimpanan: lokal di perangkat
+- Satuan jarak: km
+- Satuan kecepatan: km/h
+- Bahasa UI: Indonesia dan English
+- Tema: Light, Dark, System
+- Internet: hanya untuk fungsi yang memang membutuhkannya, terutama tile peta online
+- GPS tracking, timer, perhitungan jarak, penyimpanan, dan statistik harus tetap berfungsi offline.
+
+## 1.2 Moda perjalanan
+
+Wajib tersedia:
+1. Walking
+2. Running
+3. Bicycle
+4. Motorcycle
+5. Car
+6. Bus
+7. Train
+8. Other / Custom
+
+Pengguna memilih moda sebelum memulai. Moda dapat diganti selama satu perjalanan berjalan. Pergantian moda membuat segmen baru di dalam Journey yang sama, bukan membuat Journey baru.
+
+## 1.3 Fitur wajib PRD
+
+- GPS tracking dan route recording.
+- Balanced dan High Accuracy GPS profile.
+- GPS filtering dan status.
+- Stopwatch Start, Pause, Resume, Stop.
+- Total Time, Moving Time, Stopped Time, Manual Paused Time.
+- Auto Pause dan Auto Resume yang dapat diatur.
+- Background tracking menggunakan Android location Foreground Service.
+- Recovery sesi terputus dan pilihan Recover / Finish / Discard.
+- Live Map dan route map pada history.
+- Live dashboard.
+- Ongoing notification yang diperbarui setiap menit dengan actions.
+- TTS setiap menit, Bahasa Indonesia dan English, pengaturan dan test voice.
+- Statistik lengkap, speed graph, elevation graph, estimated calories.
+- Journey History, detail, rename, notes, delete, compare, share.
+- GPX, CSV, PDF, dan Share Image export.
+- Small dan Large Android home-screen widget.
+- Tema Light / Dark / System.
+- Bahasa Indonesia / English.
+- Semua data perjalanan tersimpan lokal dan tidak diunggah ke server.
+
+## 1.4 Fitur yang tetap di luar scope
+
+Jangan menambahkan fitur berikut ke rilis ini:
+- Login dan registrasi.
+- Cloud synchronization.
+- Cloud storage / server-side journey history.
+- Social media.
+- Leaderboard.
+- Subscription atau monetisasi.
+- Iklan.
+- Turn-by-turn navigation.
+- Cloud route processing.
+- Offline map download packs.
+
+Fitur lain yang tidak tercantum dalam PRD juga tidak otomatis disetujui.
+
+---
+
+# 2. Ringkasan audit kondisi repository
+
+Audit awal dilakukan terhadap source repository pada branch `main`, termasuk struktur project, manifest, konfigurasi Gradle, GPS/location, tracking coordinator/service, timer, database, UI, export, widget, dan test files.
+
+**Penting:** hasil di bawah adalah temuan dari pemeriksaan source code. Ini bukan pengganti pengujian pada perangkat Android fisik.
+
+## 2.1 Fondasi yang sudah ditemukan
+
+Bagian berikut sudah memiliki implementasi/source file dan harus dipertahankan sambil diverifikasi lebih lanjut:
+
+- [x] Android project Kotlin + Jetpack Compose tersedia.
+- [x] Struktur package untuk database, distance, export, location, map, model, notification, settings, speech, timer, tracking, UI, dan widget tersedia.
+- [x] Pilihan delapan moda perjalanan tersedia.
+- [x] Model multi-mode / JourneySegment tersedia.
+- [x] Fused Location Provider tersedia.
+- [x] Location validator tersedia.
+- [x] Balanced dan High Accuracy profile tersedia.
+- [x] Timer monotonic tersedia.
+- [x] Tracking Foreground Service tersedia.
+- [x] Auto Pause controller tersedia.
+- [x] Boot recovery receiver tersedia.
+- [x] Room entities, DAO, repository, dan database tersedia.
+- [x] Notification manager tersedia.
+- [x] TTS manager tersedia.
+- [x] Map provider / OSMDroid implementation tersedia.
+- [x] History, Journey Detail, Comparison, Statistics, Settings, dan Home screen tersedia.
+- [x] Export manager untuk GPX, CSV, PDF, dan Share Image tersedia.
+- [x] Small dan Large widget tersedia.
+- [x] Resource string Indonesia dan English tersedia.
+- [x] Unit/Robolectric/instrumented test files tersedia.
+
+Tanda [x] pada daftar ini hanya menyatakan file/implementasi ditemukan saat audit awal. Itu bukan klaim bahwa semua perilakunya sudah lulus QA.
+
+## 2.2 Gap dan ketidaksesuaian yang ditemukan
+
+Temuan berikut wajib ditangani atau diverifikasi ulang. Jika source sudah berubah setelah audit, periksa ulang dan update status berdasarkan kode terbaru.
+
+### GAP-01 — Kebijakan backup data perjalanan
+
+**Temuan audit:** Manifest menggunakan `android:allowBackup="true"`. File `backup_rules.xml` dan `data_extraction_rules.xml` tersedia, tetapi aturan pengecualian data perjalanan perlu diverifikasi dan belum membuktikan kebijakan local-only.
+
+**Mengapa belum sesuai PRD:** data perjalanan dan koordinat harus tetap lokal dan tidak diunggah otomatis ke cloud backup.
+
+**Target yang seharusnya:**
+- Tetapkan kebijakan backup eksplisit untuk Android versi yang didukung.
+- Kecualikan database Room, file lokasi, DataStore yang memuat status sensitif, file sementara ekspor, dan data perjalanan dari cloud backup.
+- Tentukan perilaku device-to-device transfer secara eksplisit; jangan mengaktifkan transfer riwayat tanpa keputusan produk.
+- Pastikan export yang diminta pengguna tetap dapat dilakukan melalui SAF/share sheet.
+- Tambahkan test/inspection terhadap konfigurasi backup.
+
+**Prioritas:** P0 — privacy blocker.
+
+### GAP-02 — Precise location vs approximate location
+
+**Temuan audit:** pengecekan permission pada FusedLocationTracker menerima FINE atau COARSE sebagai kondisi permission tersedia.
+
+**Mengapa belum sesuai PRD:** approximate location tidak selalu memadai untuk menghitung rute dan jarak secara andal. Pengguna dapat dianggap siap tracking padahal hanya memberikan approximate location.
+
+**Target yang seharusnya:**
+- Bedakan status precise dan approximate.
+- Jelaskan bahwa precise location dibutuhkan untuk GPS journey tracking.
+- Jika hanya approximate diberikan, jangan diam-diam menganggap tracking akurat.
+- Berikan arahan untuk mengubah permission melalui system settings.
+- Tetap tampilkan status dan keterbatasan dengan jujur.
+- Jangan melakukan bypass permission Android.
+
+**Prioritas:** P1 — tracking reliability.
+
+### GAP-03 — Validasi kesiapan GPS sebelum Start
+
+**Temuan audit:** alur start perlu memastikan provider/location services aktif, bukan hanya memeriksa permission.
+
+**Target yang seharusnya:**
+- Periksa permission, precise/approximate state, dan Location Services.
+- Jika GPS/location services mati, tampilkan penjelasan dan tindakan menuju system settings.
+- Jangan membuat sesi tracking seolah-olah berjalan normal jika lokasi tidak dapat diperoleh.
+- Jika sesi boleh dibuat dalam status menunggu GPS, status tersebut harus eksplisit dan waktu/jarak tidak boleh salah dihitung.
+- Uji saat GPS mati, permission dicabut, dan permission berubah ketika aplikasi berjalan.
+
+**Prioritas:** P1.
+
+### GAP-04 — Room database migration
+
+**Temuan audit:** database saat audit masih menggunakan schema version 1, sementara terdapat deklarasi migration 1 ke 2 yang belum menjadi migration aktif dan implementasinya perlu diperiksa karena belum berisi perubahan schema yang nyata.
+
+**Target yang seharusnya:**
+- Tentukan schema version yang benar.
+- Hapus migration placeholder yang tidak digunakan atau implementasikan migration sebenarnya.
+- Export Room schemas ke version control.
+- Setiap perubahan entity/DAO/schema harus memiliki migration.
+- Dilarang memakai destructive migration untuk data perjalanan pengguna.
+- Buat migration test dari database versi sebelumnya ke versi terbaru.
+- Verifikasi Journey, LocationSample, dan JourneySegment lama tetap utuh.
+
+**Prioritas:** P1 — data integrity.
+
+### GAP-05 — Delete All Data saat sesi aktif
+
+**Temuan audit:** alur delete-all pada HistoryStatisticsViewModel menghapus data repository; alur harus dipastikan juga menangani service dan active journey state.
+
+**Target yang seharusnya:**
+- Tampilkan konfirmasi destruktif.
+- Jika ada sesi aktif, minta pengguna menghentikan/mengakhiri sesi terlebih dahulu atau jalankan alur penghentian aman yang jelas.
+- Hentikan Foreground Service dan location updates.
+- Pastikan notification dan widget tidak lagi menunjukkan tracking aktif.
+- Bersihkan active journey ID / persisted active state setelah service berhenti.
+- Hapus data lokal dalam transaksi/urutan yang aman.
+- Pastikan tidak ada orphan service, orphan location samples, atau active session yang mengarah ke record terhapus.
+- Test skenario delete-all saat idle, paused, dan tracking aktif.
+
+**Prioritas:** P1 — data integrity.
+
+### GAP-06 — Estimasi kalori pada multi-mode journey
+
+**Temuan audit:** estimasi kalori di TrackingCoordinator menggunakan current transport mode untuk keseluruhan perjalanan.
+
+**Mengapa belum sesuai PRD:** satu perjalanan dapat memiliki beberapa moda. Menggunakan moda terakhir untuk semua durasi membuat estimasi tidak merepresentasikan segmen perjalanan.
+
+**Target yang seharusnya:**
+- Hitung estimasi per JourneySegment berdasarkan mode dan durasi segmen.
+- Jumlahkan hasil segmen menjadi estimasi perjalanan.
+- Jangan menghitung kalori untuk manual paused time.
+- Jelaskan bahwa kalori hanya estimasi.
+- Jika input yang dibutuhkan tidak tersedia, gunakan metode estimasi yang terdokumentasi atau tampilkan Unavailable; jangan mengarang nilai.
+- Tambahkan unit test untuk perjalanan satu moda dan multi-mode.
+
+**Prioritas:** P1.
+
+### GAP-07 — Statistik berdasarkan moda
+
+**Temuan audit:** agregasi tertentu menggunakan JourneyEntity.transportMode (moda utama/awal) dan bukan seluruh JourneySegment.
+
+**Target yang seharusnya:**
+- Statistik perjalanan total dihitung dari keseluruhan journey.
+- Statistik per moda dihitung dari segmen moda yang relevan.
+- Pergantian moda tidak boleh membuat seluruh journey diklasifikasikan hanya berdasarkan moda pertama atau terakhir.
+- Comparison harus konsisten terhadap definisi metrik.
+- Tambahkan test untuk multi-mode dengan beberapa segmen.
+
+**Prioritas:** P1/P2 sesuai dampak tampilan.
+
+### GAP-08 — GPS fallback callback
+
+**Temuan audit:** jalur fallback GPS pada FusedLocationTracker memiliki kondisi callback yang perlu diperiksa ulang; callback aktif dapat membuat kondisi fallback tidak pernah tercapai. Bagian fallback yang dikomentari tidak boleh dianggap sebagai implementasi.
+
+**Target yang seharusnya:**
+- Tentukan apakah fallback GPS diperlukan di samping Fused Location Provider.
+- Jika diperlukan, implementasikan callback registration/removal lifecycle yang benar.
+- Jika tidak diperlukan, hapus dead code dan dokumentasikan strategi provider.
+- Pastikan tidak ada dua provider yang menghitung titik sama dua kali.
+- Uji provider availability dan recovery setelah sinyal hilang.
+
+**Prioritas:** P2.
+
+### GAP-09 — PDF report
+
+**Temuan audit:** implementasi PDF yang diperiksa membuat report satu halaman dan catatan dibatasi dalam jumlah/baris tertentu.
+
+**Target yang seharusnya:**
+- PDF harus memuat seluruh ringkasan dan statistik yang relevan.
+- Catatan tidak boleh terpotong diam-diam.
+- Jika konten melebihi satu halaman, buat multi-page layout.
+- Route image ditampilkan jika tersedia; jika tidak, report tetap valid.
+- Tangani journey tanpa koordinat, catatan panjang, dan banyak statistik.
+- Pastikan layout tidak terpotong di berbagai ukuran halaman.
+- Tambahkan test PDF yang benar-benar memanggil generator, memeriksa file non-empty, header PDF, dan konten penting.
+
+**Prioritas:** P2.
+
+### GAP-10 — WakeLock dan ketahanan background
+
+**Temuan audit:** penggunaan Partial WakeLock memiliki batas durasi; perlu dipastikan perilaku setelah timeout dan lifecycle service.
+
+**Target yang seharusnya:**
+- Jangan mengandalkan WakeLock sebagai satu-satunya mekanisme background tracking.
+- Gunakan Foreground Service sesuai aturan Android.
+- Release WakeLock pada seluruh jalur stop/error.
+- Jika WakeLock diperlukan, kelola timeout dan reacquisition secara aman serta hemat baterai.
+- Jangan mempertahankan WakeLock saat tidak diperlukan.
+- Uji layar mati dalam durasi panjang pada perangkat nyata.
+- Dokumentasikan batasan OEM battery management.
+
+**Prioritas:** P1/P2.
+
+### GAP-11 — Build reproducibility / Gradle Wrapper
+
+**Temuan audit:** `gradle/wrapper/gradle-wrapper.properties` tersedia, tetapi script `gradlew`, `gradlew.bat`, dan wrapper JAR tidak ditemukan pada tree yang diperiksa.
+
+**Target yang seharusnya:**
+- Commit Gradle Wrapper lengkap yang cocok dengan Gradle distribution project.
+- Pastikan build dapat dijalankan dengan `./gradlew` pada environment Linux/macOS dan `gradlew.bat` pada Windows.
+- Dokumentasikan JDK dan Android SDK requirement.
+- Jangan meminta pengguna mengandalkan Gradle global yang versinya tidak diketahui.
+- Verifikasi clean build dari clone baru.
+
+**Prioritas:** P1 untuk reproducible release.
+
+### GAP-12 — Package/application identity
+
+**Temuan audit:** application ID masih memakai namespace sementara `com.aistudio.smartgpstracker...`.
+
+**Target yang seharusnya:**
+- Tentukan package ID final sebelum rilis publik.
+- Periksa namespace, applicationId, manifest, deep links, widget receiver, FileProvider authority, dan test references secara konsisten.
+- Jangan mengubah applicationId setelah rilis publik tanpa strategi migrasi aplikasi.
+- Jangan memilih package ID final secara asal; gunakan keputusan pemilik proyek.
+
+**Prioritas:** P2 sebelum release.
+
+### GAP-13 — Test coverage belum membuktikan perangkat nyata
+
+**Temuan audit:** test files tersedia dan beberapa unit/Robolectric tests menguji helper, timer, filtering, database, serta sebagian export. Instrumented test yang diperiksa belum membuktikan perilaku GPS/background pada perangkat fisik. PDF generator juga belum terbukti dipanggil oleh test export yang diperiksa.
+
+**Target yang seharusnya:**
+- Tambahkan unit, integration, Robolectric, dan instrumented tests sesuai jenis fitur.
+- Pisahkan bukti automated test dengan bukti device QA.
+- Jangan mengklaim GPS fisik, TTS hardware, widget launcher, battery, atau OEM behavior telah diuji jika belum dilakukan.
+- Tambahkan test PDF aktual.
+- Tambahkan CI build/test workflow.
+- Simpan hasil test dan build pada laporan kerja.
+
+**Prioritas:** P1.
+
+### GAP-14 — UI/UX belum diaudit seluruh state
+
+**Temuan audit:** screenshot yang tersedia hanya menunjukkan Home/permission/transport selection. Source untuk layar lain tersedia, tetapi semua state belum tervalidasi visual dan fungsional pada perangkat.
+
+**Target yang seharusnya:**
+- Audit Home idle, permission denied, GPS acquiring, GPS weak, tracking, manual pause, auto pause, resume, stop confirmation, dan interrupted recovery.
+- Audit History empty/non-empty, Journey Detail, Comparison, Statistics, Settings, export progress/error, dan widget.
+- Pastikan seluruh teks memiliki terjemahan Indonesia/English.
+- Pastikan Light/Dark/System konsisten.
+- Periksa ukuran layar kecil, font scaling, dan accessibility.
+- Pertahankan arah desain PRD: Dark/Light Minimalist, Sporty Black-Red, liquid glass secukupnya, tanpa neon berlebihan.
+- Jangan mengubah desain besar-besaran tanpa alasan usability.
+
+**Prioritas:** P2.
+
+---
+
+# 3. Roadmap implementasi
+
+Urutan berikut adalah urutan kerja. Selesaikan blocker dan dependensi lebih dahulu. Jangan mengerjakan kosmetik sebelum integritas data dan tracking aman.
+
+## PHASE 0 — Baseline, inventory, dan reproducible build
+
+**Tujuan:** mengetahui kondisi source terkini dan memastikan project dapat dibangun secara konsisten.
+
+- [ ] Baca PRD dan seluruh bagian dokumen ini.
+- [ ] Periksa branch, commit, working tree, dan file yang berubah.
+- [ ] Buat inventory package, class, service, receiver, provider, database, dan test.
+- [ ] Cocokkan source terkini dengan temuan audit di bagian 2.
+- [ ] Catat setiap temuan yang sudah berubah atau tidak lagi berlaku.
+- [ ] Tambahkan Gradle Wrapper lengkap.
+- [ ] Pastikan JDK, Android Gradle Plugin, Kotlin, compileSdk, targetSdk, dan minSdk kompatibel.
+- [ ] Jalankan clean build debug.
+- [ ] Jalankan seluruh unit test.
+- [ ] Jalankan lint/static checks yang tersedia.
+- [ ] Tambahkan GitHub Actions workflow untuk build dan unit tests.
+- [ ] Pastikan CI menggunakan dependency/cache yang aman dan tidak memerlukan secret yang tidak ada.
+- [ ] Dokumentasikan perintah build/test pada README.
+
+**Acceptance criteria:**
+- Clone baru dapat menjalankan build menggunakan Gradle Wrapper.
+- Build dan test result tercatat.
+- Tidak ada klaim test yang tidak benar-benar dijalankan.
+- Baseline error dan warning terdokumentasi.
+
+## PHASE 1 — Privacy, permission, dan data safety (P0/P1)
+
+**Tujuan:** menjamin perilaku aplikasi sesuai prinsip local-only dan permission Android.
+
+- [ ] Audit `AndroidManifest.xml`.
+- [ ] Audit `backup_rules.xml`.
+- [ ] Audit `data_extraction_rules.xml`.
+- [ ] Terapkan kebijakan backup eksplisit untuk data perjalanan.
+- [ ] Pastikan database perjalanan tidak dicadangkan ke cloud secara otomatis.
+- [ ] Tetapkan perilaku device-to-device transfer secara eksplisit.
+- [ ] Audit semua permission lokasi dan foreground service sesuai Android SDK yang ditargetkan.
+- [ ] Bedakan precise dan approximate location.
+- [ ] Jelaskan kebutuhan precise location sebelum meminta permission.
+- [ ] Tangani pengguna yang menolak permission.
+- [ ] Tangani pengguna yang hanya memberi approximate permission.
+- [ ] Tangani permission yang dicabut saat aplikasi aktif.
+- [ ] Tangani Location Services/GPS yang dimatikan.
+- [ ] Tangani notification permission denied sesuai aturan Android.
+- [ ] Audit FileProvider paths dan exported components.
+- [ ] Audit seluruh dependency dan permission yang tidak dibutuhkan.
+- [ ] Pastikan tidak ada analytics/network upload untuk data lokasi.
+- [ ] Tambahkan pemeriksaan network/data flow yang membuktikan journey data tidak dikirim ke server.
+
+**Acceptance criteria:**
+- Journey database dan location samples tidak masuk cloud backup otomatis.
+- Tracking tidak dimulai seolah-olah normal ketika permission atau GPS tidak memadai.
+- Pengguna mendapat pesan yang jelas untuk setiap kondisi permission.
+- Tidak ada lokasi yang dikirim keluar aplikasi.
+- Ekspor manual tetap dapat dilakukan oleh pengguna.
+
+## PHASE 2 — Database integrity dan session lifecycle
+
+**Tujuan:** melindungi data perjalanan dan membuat lifecycle session konsisten.
+
+- [ ] Audit schema Journey, LocationSample, JourneySegment, DAO, repository.
+- [ ] Tetapkan database schema version.
+- [ ] Hapus/implementasikan migration placeholder.
+- [ ] Aktifkan Room schema export.
+- [ ] Buat migration test dari schema lama.
+- [ ] Pastikan tidak menggunakan destructive migration.
+- [ ] Audit foreign key dan cascade delete.
+- [ ] Pastikan query history mengurutkan terbaru ke terlama.
+- [ ] Pastikan update name/notes tidak mengubah statistik.
+- [ ] Pastikan delete satu journey juga menghapus child samples/segments sesuai relasi.
+- [ ] Audit penyimpanan active journey ID dan tracking state di DataStore.
+- [ ] Definisikan state machine sesi: IDLE, STARTING/ACQUIRING, TRACKING, MANUAL_PAUSED, AUTO_PAUSED, STOPPING, COMPLETED, INTERRUPTED/RECOVERY_REQUIRED.
+- [ ] Pastikan state machine menjadi sumber kebenaran; hindari state service, database, dan UI saling bertentangan.
+- [ ] Audit periodic persistence dan crash recovery.
+- [ ] Perbaiki Delete All Data agar menangani sesi aktif dengan urutan aman.
+- [ ] Pastikan stop, crash, process death, dan reboot tidak membuat orphan record/service/notification.
+- [ ] Pastikan tidak ada duplicate journey saat recovery.
+- [ ] Tambahkan test untuk semua state transition penting.
+
+**Acceptance criteria:**
+- Data lama bertahan setelah upgrade.
+- Tidak ada destructive migration.
+- Tidak ada sesi aktif yang menunjuk record terhapus.
+- Stop/recovery/delete menghasilkan state service, database, notification, dan widget yang konsisten.
+
+## PHASE 3 — GPS engine dan distance accuracy
+
+**Tujuan:** menghasilkan route dan jarak yang masuk akal tanpa mengarang data.
+
+- [ ] Audit FusedLocationTracker request configuration.
+- [ ] Audit interval, fastest interval, priority, batching, dan cancellation.
+- [ ] Audit LocationValidator.
+- [ ] Audit DistanceCalculator.
+- [ ] Perbaiki GPS fallback callback atau hapus dead code yang tidak digunakan.
+- [ ] Pastikan satu sampel hanya diproses sekali.
+- [ ] Pastikan timestamp monotonic/chronological validation.
+- [ ] Filter accuracy buruk sesuai profile dan kondisi.
+- [ ] Deteksi duplicate coordinate/time.
+- [ ] Deteksi GPS drift ketika stationary.
+- [ ] Deteksi teleport/jump yang tidak masuk akal.
+- [ ] Jangan menghapus rute valid hanya karena satu sampel anomali.
+- [ ] Gunakan mode-aware plausibility rules.
+- [ ] Jangan memakai satu batas kecepatan universal untuk Walking sampai Train.
+- [ ] Pastikan missing sample tidak diinterpolasi menjadi jarak palsu.
+- [ ] Pastikan gap GPS dicatat sebagai gap/uncertainty, bukan garis jarak yang dianggap akurat.
+- [ ] Pastikan GPS signal recovery tidak menambahkan jarak ganda.
+- [ ] Tampilkan GPS status: Acquiring GPS, GPS Good, GPS Weak, GPS Unavailable.
+- [ ] Tampilkan indikasi bahwa akurasi/jarak dapat tidak pasti saat sinyal buruk.
+- [ ] Uji balanced dan high accuracy.
+- [ ] Uji offline tanpa map tiles.
+
+**Acceptance criteria:**
+- Distance berasal dari koordinat valid.
+- GPS spike tidak menyebabkan jarak/kecepatan ekstrem palsu.
+- GPS loss dan recovery tidak merusak session.
+- Tracking dan perhitungan tetap berjalan tanpa internet/map.
+- Semua keputusan filtering dapat diuji dengan deterministic test data.
+
+## PHASE 4 — Stopwatch, movement classification, Auto Pause/Resume
+
+**Tujuan:** memastikan seluruh kategori waktu benar dan tidak bergantung pada UI.
+
+- [ ] Audit JourneyTimer.
+- [ ] Gunakan monotonic clock untuk elapsed time aktif.
+- [ ] Gunakan timestamp persisten untuk riwayat dan recovery.
+- [ ] Pastikan Total Time mencakup waktu sejak journey dimulai sesuai definisi PRD.
+- [ ] Moving Time hanya menghitung durasi bergerak.
+- [ ] Stopped Time menghitung berhenti saat journey tetap aktif.
+- [ ] Manual Paused Time dihitung terpisah.
+- [ ] Jangan menghitung manual paused time sebagai moving/stopped time.
+- [ ] Definisikan secara eksplisit bagaimana Auto Pause memengaruhi Total Time dan Stopped Time agar konsisten di seluruh UI/statistik/export.
+- [ ] Bedakan manual pause dan auto pause dalam state/event record.
+- [ ] Audit AutoPauseController.
+- [ ] Gunakan beberapa sampel valid sebelum mengubah status.
+- [ ] Cegah pause/resume berulang akibat GPS drift.
+- [ ] Sediakan pengaturan Auto Pause dan Auto Resume secara independen.
+- [ ] Pastikan resume memulai perhitungan moving time dengan benar.
+- [ ] Pastikan pergantian moda tidak mereset stopwatch.
+- [ ] Tambahkan deterministic tests untuk pause/resume, mode switch, clock discontinuity, process recovery, dan GPS gap.
+
+**Acceptance criteria:**
+- Seluruh komponen waktu terpisah dan konsisten.
+- Timer terus berjalan ketika UI ditutup/recreated.
+- Manual pause tidak salah dianggap stopped time.
+- Auto Pause/Resume tidak berosilasi akibat satu titik GPS.
+
+## PHASE 5 — Background service, notification, boot recovery, battery
+
+**Tujuan:** tracking bertahan dalam batas Android tanpa mengklaim jaminan yang tidak ada.
+
+- [ ] Audit TrackingService lifecycle.
+- [ ] Pastikan service menggunakan location foreground service type yang benar.
+- [ ] Pastikan notification dibuat sesuai tenggat platform sebelum service berjalan.
+- [ ] Pastikan service tidak bergantung pada Activity/ViewModel yang hidup.
+- [ ] Pastikan start/stop command idempotent.
+- [ ] Pastikan duplicate start tidak membuat service/session ganda.
+- [ ] Pastikan location callback dilepas saat stop/error.
+- [ ] Pastikan service cleanup berjalan di seluruh jalur.
+- [ ] Audit notification channel dan permission.
+- [ ] Perbarui satu ongoing notification yang sama setiap menit.
+- [ ] Pastikan informasi notification: duration, distance, current speed, average speed, status.
+- [ ] Pastikan actions Pause/Resume, Stop, Open App berfungsi dan idempotent.
+- [ ] Pastikan status paused jelas.
+- [ ] Audit WakeLock; release saat tidak diperlukan dan tangani timeout.
+- [ ] Hindari WakeLock sebagai pengganti Foreground Service.
+- [ ] Audit BootRecoveryReceiver dan batasan Android terbaru.
+- [ ] Setelah reboot, deteksi sesi interrupted dan tampilkan Recover / Finish / Discard.
+- [ ] Jangan mengklaim tracking terus berjalan saat perangkat mati/force-stop/permission dicabut.
+- [ ] Audit OEM battery optimization behavior.
+- [ ] Tambahkan petunjuk battery settings yang tidak memaksa pengguna memberi izin berlebihan.
+- [ ] Uji layar mati dan background dalam durasi panjang.
+- [ ] Uji service stop oleh OS, process death, reboot, force-stop, dan battery saver.
+
+**Acceptance criteria:**
+- Service memiliki lifecycle konsisten.
+- Notification action benar-benar mengubah state.
+- Sesi interrupted dapat dipulihkan tanpa duplikasi.
+- Limitasi Android/OEM dijelaskan dengan jujur.
+- Tidak ada klaim background reliability tanpa device QA.
+
+## PHASE 6 — Multi-mode journey dan segment-based calculations
+
+**Tujuan:** satu journey tetap satu journey meski moda berubah.
+
+- [ ] Audit JourneySegment creation/closure.
+- [ ] Pastikan mode awal tersimpan.
+- [ ] Saat mode diganti, tutup segmen lama dan mulai segmen baru secara atomik.
+- [ ] Cegah segmen overlap atau gap waktu yang tidak disengaja.
+- [ ] Pastikan pergantian mode tidak menghentikan GPS/timer.
+- [ ] Pastikan segmen terakhir ditutup saat journey Stop.
+- [ ] Hitung durasi per mode dari segmen.
+- [ ] Hitung statistik per mode dari segmen dan sampel terkait.
+- [ ] Perbaiki calories estimate agar dihitung per segmen, bukan memakai mode terakhir untuk seluruh perjalanan.
+- [ ] Pastikan kalori tidak dihitung untuk manual paused time.
+- [ ] Total distance/time harus tetap konsisten dengan total journey.
+- [ ] JourneyEntity.transportMode tidak boleh dipakai sebagai satu-satunya sumber statistik perjalanan multi-mode.
+- [ ] Tambahkan tests untuk Walking → Bus → Walking, beberapa pergantian, stop saat segmen berjalan, dan recovery di tengah segmen.
+
+**Acceptance criteria:**
+- Semua segmen berada pada Journey ID yang sama.
+- Tidak ada segmen overlap.
+- Statistik dan estimasi per moda benar-benar berdasarkan segmen.
+- Perjalanan multi-mode tidak salah diklasifikasikan sebagai moda pertama/terakhir saja.
+
+## PHASE 7 — TTS, Live Map, dashboard, widget
+
+**Tujuan:** menyelesaikan pengalaman live tanpa menjadikan UI sumber data utama.
+
+### TTS
+- [ ] Audit JourneyTtsManager.
+- [ ] Pengumuman setiap menit saat sesi tracking aktif.
+- [ ] Bahasa Indonesia dan English.
+- [ ] Isi pengumuman: duration, distance, current speed, average speed sesuai setting.
+- [ ] Hindari speech overlap.
+- [ ] Sediakan Enable/Disable, bahasa, pilihan konten, Test Voice.
+- [ ] Jangan mengumumkan saat manual pause kecuali pengguna mengaktifkan pengumuman pause.
+- [ ] TTS tidak boleh mengganggu panggilan secara sengaja.
+- [ ] Tangani engine/voice tidak tersedia, audio mute, dan DND.
+- [ ] TTS tidak boleh mematikan notification visual.
+
+### Live Map
+- [ ] Posisi saat ini.
+- [ ] Route polyline.
+- [ ] Start marker.
+- [ ] Current/last marker.
+- [ ] End marker setelah Stop.
+- [ ] Auto-fit route bounds.
+- [ ] History route map.
+- [ ] Map tile failure tidak boleh menghentikan tracking.
+- [ ] Tidak ada kewajiban offline map packs.
+
+### Dashboard
+- [ ] Total duration.
+- [ ] Total distance.
+- [ ] Current speed.
+- [ ] Average speed.
+- [ ] Maximum speed.
+- [ ] Moving time.
+- [ ] Stopped time.
+- [ ] GPS status.
+- [ ] Current transport mode.
+- [ ] Live map.
+- [ ] Pause/Resume/Stop.
+- [ ] Stop confirmation.
+- [ ] Unavailable/uncertain state ketika data belum cukup.
+
+### Widget
+- [ ] Small widget: status, stopwatch, distance.
+- [ ] Large widget: stopwatch, distance, current speed, average speed, app access.
+- [ ] Data widget mengikuti state service/database aktual.
+- [ ] Widget diperbarui saat start, pause, resume, mode change, stop, recovery.
+- [ ] Widget tidak menampilkan sesi yang sudah selesai/dihapus.
+- [ ] Ikuti pembatasan Android saat action widget mencoba memulai service.
+
+**Acceptance criteria:**
+- TTS dan notification independen.
+- Map tidak menjadi dependency GPS.
+- Dashboard dan widget tidak menampilkan state basi atau nilai palsu.
+
+## PHASE 8 — History, statistics, comparison, export
+
+**Tujuan:** semua data historis akurat, dapat diperiksa, dan dapat diekspor.
+
+### History
+- [ ] History newest-first.
+- [ ] Empty state dan non-empty state.
+- [ ] Detail journey.
+- [ ] Route map.
+- [ ] Rename.
+- [ ] Add/edit notes.
+- [ ] Delete satu journey dengan konfirmasi.
+- [ ] Delete All Data dengan safe active-session handling.
+- [ ] Share summary.
+- [ ] Tidak ada kehilangan data setelah app restart.
+
+### Statistics
+- [ ] Total Distance.
+- [ ] Total Duration.
+- [ ] Moving Time.
+- [ ] Stopped Time.
+- [ ] Paused Time.
+- [ ] Average Speed based on Moving Time.
+- [ ] Average Speed based on Total Duration.
+- [ ] Filtered Maximum Speed.
+- [ ] Speed Graph.
+- [ ] Elevation Graph jika data tersedia.
+- [ ] Calories Estimate yang jelas sebagai perkiraan.
+- [ ] Start/End coordinates dan timestamps.
+- [ ] Unavailable ketika data tidak cukup.
+- [ ] Perjalanan multi-mode dihitung dari segmen.
+
+### Comparison
+- [ ] Compare dua journey sesuai PRD.
+- [ ] Distance.
+- [ ] Duration.
+- [ ] Moving Time.
+- [ ] Average Speed.
+- [ ] Maximum Speed.
+- [ ] Transport mode/segment summary.
+- [ ] Date.
+- [ ] Metrik yang tidak tersedia tidak diisi angka rekaan.
+
+### GPX
+- [ ] Export koordinat valid dan timestamp.
+- [ ] Valid XML/GPX structure.
+- [ ] Tangani journey tanpa sample.
+- [ ] Jangan menambahkan titik buatan.
+- [ ] Uji dengan parser/validator GPX.
+
+### CSV
+- [ ] Export journey statistics.
+- [ ] Export location samples bila dipilih.
+- [ ] Header dan unit jelas.
+- [ ] Escaping comma, quote, newline, dan locale.
+- [ ] Timestamp format konsisten.
+- [ ] File dapat dibuka spreadsheet.
+
+### PDF
+- [ ] Journey summary.
+- [ ] Statistik.
+- [ ] Route image jika tersedia.
+- [ ] Notes tanpa silent truncation.
+- [ ] Multi-page jika konten panjang.
+- [ ] Layout tidak terpotong.
+- [ ] Test generator PDF aktual dan file hasilnya.
+
+### Share Image
+- [ ] Ringkasan perjalanan.
+- [ ] Statistik utama.
+- [ ] Distance dan duration.
+- [ ] Route preview jika tersedia.
+- [ ] Ukuran gambar konsisten.
+- [ ] Tidak ada text clipping.
+- [ ] Share Sheet bekerja.
+
+### File handling
+- [ ] Gunakan Storage Access Framework.
+- [ ] Gunakan Android Share Sheet.
+- [ ] Tidak meminta broad storage permission tanpa kebutuhan.
+- [ ] File sementara dibersihkan dengan aman.
+- [ ] Ekspor dilakukan lokal; tidak ada upload.
+
+**Acceptance criteria:**
+- History dan statistik konsisten dengan database.
+- GPX/CSV/PDF/PNG dapat dibuka dan kontennya benar.
+- Tidak ada data yang dipalsukan atau diam-diam dipotong.
+
+## PHASE 9 — UI/UX, accessibility, localization, release identity
+
+**Tujuan:** menyelesaikan antarmuka sesuai arah PRD dan siap dipakai pada berbagai perangkat.
+
+- [ ] Audit seluruh screen dan state, bukan hanya Home.
+- [ ] Pertahankan black/gray foundation dan red accent.
+- [ ] Pertahankan kombinasi Dark Minimalist, Light Minimalist, Sporty Black-Red, liquid glass secukupnya.
+- [ ] Tidak memakai neon berlebihan.
+- [ ] Light theme.
+- [ ] Dark theme.
+- [ ] System theme.
+- [ ] Bahasa Indonesia.
+- [ ] English.
+- [ ] Tidak ada UI string utama yang hardcoded di composable.
+- [ ] Permission rationale dan error messages terlokalisasi.
+- [ ] Loading, empty, error, unavailable, GPS weak, offline, paused, dan interrupted states tersedia.
+- [ ] Ukuran tap target memadai.
+- [ ] Font scaling/accessibility diperiksa.
+- [ ] Layout diuji pada ukuran layar berbeda.
+- [ ] Audit contrast dan readability.
+- [ ] Audit app icon dan launcher resources.
+- [ ] Tentukan applicationId/package identity final sebelum rilis publik.
+- [ ] Periksa FileProvider authority, widget receivers, manifest references, dan test package setelah identitas ditetapkan.
+
+**Acceptance criteria:**
+- Tidak ada layar inti yang hanya placeholder.
+- Semua string utama tersedia dalam dua bahasa.
+- Tema dan layout konsisten.
+- Identitas package final terdokumentasi sebelum release.
+
+## PHASE 10 — Full QA, security review, release
+
+**Tujuan:** membuktikan seluruh fitur utama bekerja melalui automated tests dan pengujian Android fisik.
+
+- [ ] Jalankan clean build debug.
+- [ ] Jalankan seluruh unit tests.
+- [ ] Jalankan Robolectric tests.
+- [ ] Jalankan instrumented tests pada emulator/device jika tersedia.
+- [ ] Jalankan lint/static analysis.
+- [ ] Periksa dependency vulnerabilities dan permission berlebih.
+- [ ] Uji semua journey modes.
+- [ ] Uji multi-mode journey.
+- [ ] Uji GPS di area terbuka.
+- [ ] Uji GPS di area gedung/urban.
+- [ ] Uji GPS lemah dan recovery.
+- [ ] Uji berhenti lama dan stationary drift.
+- [ ] Uji perjalanan cepat dan mode Train.
+- [ ] Uji screen off/background/locked.
+- [ ] Uji notification actions.
+- [ ] Uji TTS pada perangkat nyata.
+- [ ] Uji widget pada launcher nyata.
+- [ ] Uji reboot recovery sesuai kemampuan Android.
+- [ ] Uji force-stop dan dokumentasikan batasan.
+- [ ] Uji battery saver dan OEM battery restrictions.
+- [ ] Uji database upgrade dan recovery.
+- [ ] Uji GPX/CSV/PDF/Share Image.
+- [ ] Uji offline: tracking, timer, calculations, storage, history.
+- [ ] Uji map offline behavior: tile gagal tetapi tracking tetap berjalan.
+- [ ] Uji Indonesian/English dan Light/Dark/System.
+- [ ] Uji delete data saat idle dan saat sesi aktif.
+- [ ] Uji long-running session dan penyimpanan berkala.
+- [ ] Buat release build.
+- [ ] Verifikasi APK dapat diinstal.
+- [ ] Verifikasi signature dan package identity.
+- [ ] Siapkan signing credentials secara aman; jangan commit ke repository.
+- [ ] Catat ukuran APK, versionName/versionCode, minSdk/targetSdk, dan build result.
+- [ ] Update README dengan build/install/privacy/limitations.
+- [ ] Buat laporan QA final dengan hasil PASS/FAIL/BLOCKED.
+
+**Acceptance criteria:**
+- Tidak ada blocker P0/P1 terbuka.
+- Build release berhasil.
+- Automated test yang diklaim lulus benar-benar dijalankan.
+- Pengujian fisik yang belum dilakukan ditandai secara jujur.
+- Tidak ada data journey yang dikirim ke server.
+- Semua fitur rilis pertama memenuhi PRD.
+
+---
+
+# 4. Spesifikasi teknis dan aturan domain yang harus konsisten
+
+Bagian ini mencegah implementasi berbeda-beda antar layar atau antar developer.
+
+## 4.1 Sumber kebenaran tracking
+
+- TrackingService/engine menjadi pemilik lifecycle tracking.
+- UI hanya mengirim command dan mengamati state.
+- Widget dan notification membaca state yang sama.
+- Database menyimpan state/data yang diperlukan untuk recovery.
+- Jangan membuat timer terpisah yang berjalan sendiri di UI.
+- Jangan membuat beberapa GPS listener yang memproses sampel yang sama.
+
+## 4.2 Journey state
+
+Definisikan state secara eksplisit dan transisinya tervalidasi:
+- IDLE
+- STARTING / ACQUIRING_GPS
+- TRACKING
+- MANUAL_PAUSED
+- AUTO_PAUSED
+- STOPPING
+- COMPLETED
+- INTERRUPTED / RECOVERY_REQUIRED
+
+Tentukan command yang valid untuk setiap state. Command yang tidak valid harus ditolak secara aman dan tidak merusak database.
+
+## 4.3 Definisi waktu
+
+Tampilkan terpisah:
+- Total Time
+- Moving Time
+- Stopped Time
+- Manual Paused Time
+
+Definisi Auto Pause harus konsisten. Jangan menjumlahkan waktu yang sama ke dua kategori. Dokumentasikan rumus dan gunakan fungsi perhitungan yang sama di dashboard, history, statistics, comparison, notification, widget, dan export.
+
+## 4.4 Definisi jarak dan kecepatan
+
+- Jarak hanya berasal dari sampel GPS yang lolos validasi.
+- Current speed hanya ditampilkan jika tersedia dan cukup valid.
+- Average speed Moving Time = total distance / moving time yang valid.
+- Average speed Total Duration = total distance / total duration sesuai definisi yang disepakati.
+- Maximum speed harus difilter dari GPS spikes.
+- Unit internal harus konsisten; konversi ke km/km/h dilakukan pada boundary tampilan/export.
+- Jika denominator nol atau data tidak cukup, tampilkan Unavailable.
+
+## 4.5 Multi-mode
+
+- Journey adalah satu perjalanan.
+- JourneySegment merekam interval dan moda.
+- Pergantian mode menutup segmen aktif dan membuka segmen baru.
+- Semua segmen satu journey tidak boleh overlap.
+- Durasi dan statistik per moda berasal dari segmen.
+- Estimasi kalori dihitung per segmen dan ditandai sebagai perkiraan.
+- Jangan gunakan moda awal/akhir untuk menyimpulkan seluruh aktivitas multi-mode.
+
+## 4.6 GPS uncertainty
+
+- Simpan accuracy dan timestamp.
+- Jangan menyamarkan sampel buruk sebagai sampel akurat.
+- Jangan membuat koordinat sintetis.
+- Saat GPS lemah, tampilkan status yang benar.
+- Jika data tidak cukup, statistik harus Unavailable, bukan angka default.
+- Map tile availability tidak menentukan apakah GPS tracking dapat berjalan.
+
+## 4.7 Recovery
+
+- Persist state dan samples secara berkala.
+- Gunakan monotonic clock untuk waktu dalam proses aktif.
+- Gunakan wall-clock timestamps untuk catatan historis/recovery.
+- Saat recovery, periksa konsistensi database dan persisted state.
+- Jangan mengasumsikan waktu ketika perangkat mati sebagai moving time.
+- Berikan Recover / Finish / Discard.
+- Jangan menjanjikan service otomatis hidup setelah force-stop atau shutdown.
+
+---
+
+# 5. Struktur test yang wajib dikembangkan
+
+Buat test sesuai lapisan, bukan satu test besar yang sulit didiagnosis.
+
+## 5.1 Unit tests
+
+- Distance calculation.
+- Location validation.
+- Accuracy thresholds.
+- Duplicate sample handling.
+- Timestamp ordering.
+- GPS jump/drift.
+- Mode-aware plausibility.
+- Timer calculations.
+- Manual pause/resume.
+- Auto pause/resume hysteresis.
+- Multi-mode segment accounting.
+- Average/max speed.
+- Calories estimate per segment.
+- GPX serialization.
+- CSV serialization.
+- PDF report data preparation.
+- Localization formatting.
+
+## 5.2 Database/integration tests
+
+- Insert journey.
+- Insert location samples.
+- Insert segments.
+- Update journey.
+- Rename/notes.
+- Delete journey and children.
+- Delete all while idle.
+- Delete all with active session.
+- Database migration.
+- Recovery state restoration.
+- Duplicate recovery prevention.
+- Query newest-first.
+- Multi-mode statistics.
+
+## 5.3 Service/Android integration tests
+
+- Foreground service start.
+- Foreground notification creation.
+- Pause/resume actions.
+- Stop action.
+- Service cleanup.
+- Location callback lifecycle.
+- Permission denied.
+- GPS disabled.
+- Notification permission denied.
+- Process recreation.
+- Widget update.
+- Boot receiver behavior sesuai aturan platform.
+
+## 5.4 Export tests
+
+- GPX valid and parseable.
+- CSV valid and escaped.
+- PDF generator actually invoked.
+- PDF multi-page behavior.
+- Long notes.
+- Journey without GPS points.
+- Share image render dimensions and clipping.
+- SAF output URI and write failure handling.
+
+## 5.5 Device QA matrix
+
+Catat perangkat, Android version, build version, tanggal, skenario, hasil, dan bukti.
+
+| Skenario | Expected result | Evidence |
+|---|---|---|
+| Precise location granted | GPS tracking dapat dimulai | Device test |
+| Approximate only | App menjelaskan keterbatasan dan tidak mengklaim akurat | Device test |
+| Location Services off | Start ditahan/menunggu dengan pesan jelas | Device test |
+| Internet off | GPS, timer, distance, local storage tetap berjalan | Device test |
+| Map tiles unavailable | Map error tidak menghentikan tracking | Device test |
+| Screen off | Service tracking berjalan sesuai batas Android | Device test |
+| App background | Tracking tetap berjalan sesuai batas Android | Device test |
+| Notification Pause | State berubah menjadi paused | Device test |
+| Notification Resume | Tracking dilanjutkan | Device test |
+| Notification Stop | Journey diselesaikan dan service berhenti | Device test |
+| GPS signal lost | Status weak/unavailable, tidak membuat jarak palsu | Device test |
+| GPS signal restored | Tracking pulih tanpa duplicate distance | Device test |
+| Mode change | Segment baru, journey sama | Device test |
+| Reboot | Interrupted session dapat ditangani | Device test |
+| Force-stop | Limitasi dijelaskan; tidak ada klaim auto-restart | Device test |
+| Battery saver/OEM control | Perilaku dicatat | Device test |
+| TTS Indonesian/English | Announcement benar jika voice tersedia | Device test |
+| Widget | Data mengikuti state aktual | Device test |
+| Export formats | File valid dan dapat dibuka | File verification |
+
+---
+
+# 6. Prioritas backlog
+
+Urutan prioritas kerja:
+
+## P0 — Privacy/data safety blocker
+- [ ] GAP-01: Backup policy untuk data perjalanan.
+- [ ] Verifikasi tidak ada network transmission data journey.
+- [ ] Pastikan export manual tidak mengunggah data.
+
+## P1 — Core reliability dan data integrity
+- [ ] GAP-02: Precise vs approximate permission.
+- [ ] GAP-03: GPS readiness sebelum Start.
+- [ ] GAP-04: Room migration.
+- [ ] GAP-05: Delete All Data dan active session.
+- [ ] GAP-06: Calories per segment.
+- [ ] GAP-07: Statistik per moda.
+- [ ] GAP-10: WakeLock/service lifecycle.
+- [ ] GAP-11: Gradle Wrapper/reproducible build.
+- [ ] GAP-13: Test coverage dan CI.
+- [ ] Seluruh PHASE 2 sampai PHASE 5.
+
+## P2 — Feature correctness, usability, dan release quality
+- [ ] GAP-08: GPS fallback/dead code.
+- [ ] GAP-09: PDF multi-page dan test aktual.
+- [ ] GAP-12: Final application identity.
+- [ ] GAP-14: Full UI/UX audit.
+- [ ] Seluruh PHASE 6 sampai PHASE 10.
+
+Prioritas dapat dinaikkan jika ditemukan bug yang menyebabkan kehilangan data, jarak palsu, atau service tidak berhenti dengan benar.
+
+---
+
+# 7. Definition of Done per perubahan
+
+Satu task baru boleh ditandai DONE apabila:
+
+1. Kode implementasi sudah ada dan terhubung ke alur aplikasi.
+2. Tidak ada placeholder untuk fungsi yang diklaim selesai.
+3. Error dan permission state ditangani.
+4. Test relevan dibuat atau diperbarui.
+5. Test benar-benar dijalankan dan hasil dicatat.
+6. Build terkait berhasil.
+7. Tidak merusak data lama.
+8. Tidak mengubah scope PRD.
+9. Dokumentasi diperbarui jika perilaku/konfigurasi berubah.
+10. Jika membutuhkan perangkat fisik, tandai NEEDS DEVICE QA sampai diuji.
+
+---
+
+# 8. Release acceptance checklist
+
+Rilis pertama belum boleh disebut production-ready sampai semua poin berikut terpenuhi:
+
+- [ ] Semua fitur wajib PRD tersedia dan berfungsi.
+- [ ] Semua delapan moda perjalanan tersedia.
+- [ ] Multi-mode journey bekerja dan statistik berdasarkan segmen.
+- [ ] GPS filtering mencegah lonjakan jarak palsu.
+- [ ] Precise/approximate permission ditangani dengan benar.
+- [ ] GPS offline tracking berjalan tanpa internet.
+- [ ] Stopwatch dan empat kategori waktu konsisten.
+- [ ] Auto Pause/Resume stabil.
+- [ ] Background Foreground Service teruji.
+- [ ] Notification update dan actions teruji.
+- [ ] TTS Indonesia/English teruji.
+- [ ] Recovery sesi terputus teruji.
+- [ ] Database migration aman.
+- [ ] Local-only backup policy diverifikasi.
+- [ ] History, notes, rename, delete, compare berfungsi.
+- [ ] Statistics, graph, elevation, calories estimate konsisten.
+- [ ] GPX, CSV, PDF, Share Image valid.
+- [ ] Small dan Large widget teruji.
+- [ ] Light, Dark, System berfungsi.
+- [ ] Indonesian dan English lengkap.
+- [ ] Tidak ada lokasi yang dikirim ke server.
+- [ ] Build reproducible dari clean clone.
+- [ ] CI build/test lulus.
+- [ ] Release APK dapat diinstal.
+- [ ] Signing dan package identity benar.
+- [ ] Device QA report tersedia.
+- [ ] README dan known limitations diperbarui.
+
+---
+
+# 9. Format laporan setiap fase
+
+Setelah menyelesaikan setiap fase, tulis laporan dengan format berikut:
+
+## Phase [nomor] — [nama]
+**Status:** DONE / IN PROGRESS / BLOCKED
+
+### Perubahan
+- File yang diubah.
+- Perilaku yang diperbaiki.
+- Migration/configuration yang ditambahkan.
+
+### Temuan
+- Bug yang ditemukan.
+- Risiko yang masih ada.
+- Perbedaan dari PRD.
+
+### Verifikasi
+- Build command dan hasil.
+- Test command dan hasil.
+- Device test dan hasil, jika ada.
+
+### Sisa pekerjaan
+- Checklist task yang belum selesai.
+- Blocker/dependency.
+- Apakah perlu persetujuan pemilik proyek.
+
+Jangan menyatakan fase selesai jika acceptance criteria fase tersebut belum terpenuhi.
+
+---
+
+# 10. Keputusan produk yang tidak boleh diasumsikan
+
+Jika menemukan detail teknis yang belum ditentukan, pilih implementasi paling aman dan paling dekat dengan PRD. Jika pilihan tersebut mengubah perilaku produk, minta persetujuan sebelum mengubahnya.
+
+Jangan mengasumsikan:
+- cloud backup diizinkan;
+- data lokasi boleh dikirim ke pihak ketiga;
+- approximate location setara dengan precise GPS;
+- Auto Pause harus menghentikan Total Time;
+- waktu perangkat mati boleh dihitung sebagai waktu perjalanan;
+- kalori adalah nilai akurat;
+- elevasi selalu tersedia;
+- mode awal mewakili seluruh perjalanan multi-mode;
+- offline map download termasuk scope;
+- fitur baru boleh ditambahkan hanya karena mudah dibuat.
+
+---
+
+# 11. Catatan status awal
+
+Status awal dokumen ini:
+
+- Fondasi aplikasi sudah tersedia di repository.
+- Banyak fitur PRD sudah memiliki implementasi awal.
+- Temuan GAP-01 sampai GAP-14 harus diverifikasi dan ditangani sesuai prioritas.
+- Automated tests tersedia, tetapi belum membuktikan seluruh perilaku aplikasi.
+- Pengujian GPS/background/TTS/widget/battery pada perangkat Android fisik belum dapat dianggap selesai hanya dari source repository.
+- Build release dan instalasi APK harus diverifikasi di environment Android yang sesuai.
+
+**Status keseluruhan awal: IMPLEMENTATION EXISTS — VALIDATION AND HARDENING REQUIRED.**
+
+---
+
+# 12. Instruksi akhir untuk developer/AI agent
+
+Baca file PRD dan `point.md` ini sebelum setiap sesi kerja. Lanjutkan dari status checklist yang tercatat; jangan mengulang dari nol dan jangan menganggap task yang belum memiliki bukti sebagai selesai.
+
+Kerjakan secara berurutan:
+1. P0 privacy/data safety.
+2. P1 reliability, permissions, database, session lifecycle, GPS, timer, background service.
+3. Multi-mode correctness.
+4. TTS, map, dashboard, widget.
+5. History, statistics, comparison, export.
+6. UI/UX, localization, accessibility.
+7. Full QA, CI, release.
+
+Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menambah scope tanpa persetujuan, jangan membuat data palsu, dan jangan mengklaim pengujian yang belum dilakukan.
+
+**Tujuan akhir: Smart GPS Tracker yang benar-benar berfungsi sebagai GPS journey tracker Android, akurat sejauh data dan perangkat memungkinkan, stabil dalam batasan Android, menjaga privasi data perjalanan, dan memenuhi seluruh PRD.**
