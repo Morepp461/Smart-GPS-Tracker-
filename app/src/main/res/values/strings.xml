@@ -90,7 +90,7 @@
     <string name="metric_elevation">Elevation</string>
     <string name="metric_elevation_gain">Elevation Gain</string>
     <string name="metric_calories">Estimated Calories</string>
-    <string name="calories_disclaimer">Activity estimate only, not a medical measurement.</string>
+    <string name="calories_disclaimer">Estimated using standard activity values and an assumed 70 kg body weight. Actual calories vary by person; moving time is allocated across active transport segments by segment duration. This is not a medical measurement.</string>
     <string name="metric_start_location">Start Coordinates</string>
     <string name="metric_end_location">End Coordinates</string>
     <string name="metric_start_time">Start Time</string>
