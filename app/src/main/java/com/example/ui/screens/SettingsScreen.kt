@@ -65,7 +65,6 @@ fun SettingsScreen(
     onGpsProfileChange: (GpsProfile) -> Unit,
     onAutoPauseChange: (Boolean) -> Unit,
     onAutoResumeChange: (Boolean) -> Unit,
-    onNotificationsChange: (Boolean) -> Unit,
     onTtsEnabledChange: (Boolean) -> Unit,
     onTtsLanguageChange: (TtsLanguage) -> Unit,
     onTtsSpeakDurationChange: (Boolean) -> Unit,
@@ -186,23 +185,6 @@ fun SettingsScreen(
                     checked = preferences.autoResumeEnabled,
                     onCheckedChange = onAutoResumeChange,
                     testTag = "switch_auto_resume"
-                )
-            }
-
-            // Notifications
-            LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(R.string.section_notifications),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(6.dp))
-                SwitchSettingRow(
-                    title = stringResource(R.string.setting_notif_enable),
-                    subtitle = stringResource(R.string.setting_notif_desc),
-                    checked = preferences.notificationsEnabled,
-                    onCheckedChange = onNotificationsChange,
-                    testTag = "switch_notifications"
                 )
             }
 
