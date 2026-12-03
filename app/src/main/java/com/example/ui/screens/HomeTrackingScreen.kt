@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.location.LocationManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -90,11 +91,7 @@ fun HomeTrackingScreen(
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.ACCESS_FINE_LOCATION
-            ) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         )
     }
 
@@ -123,9 +120,7 @@ fun HomeTrackingScreen(
     val fgLocationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
-        hasForegroundLocation =
-            result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        hasForegroundLocation = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
     }
 
     val bgLocationLauncher = rememberLauncherForActivityResult(
@@ -293,6 +288,10 @@ fun HomeTrackingScreen(
                                     Manifest.permission.ACCESS_COARSE_LOCATION
                                 )
                             )
+                        } else if (!isDeviceLocationEnabled(context)) {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                            }
                         } else {
                             onStartJourney(journeyTitle, selectedMode, customModeText)
                             journeyTitle = ""
@@ -716,4 +715,17 @@ private fun PermissionBannerCard(
             }
         }
     }
+}
+
+private fun isDeviceLocationEnabled(context: android.content.Context): Boolean {
+    val manager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as? LocationManager
+        ?: return false
+    return runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            manager.isLocationEnabled
+        } else {
+            manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        }
+    }.getOrDefault(false)
 }
