@@ -30,6 +30,7 @@
     <string name="gps_weak">GPS Weak</string>
     <string name="gps_unavailable">GPS Unavailable</string>
     <string name="gps_disabled_error">Location services (GPS) are turned off. Enable GPS in system settings to record accurate distance and speed.</string>
+    <string name="tracking_start_failed">Tracking could not start. Check location and notification permissions, then try again.</string>
     <string name="gps_permission_needed">Location permission is required to record your GPS route and speed.</string>
     <string name="gps_weak_hint">GPS signal is weak. Keep an open sky view for best accuracy.</string>
     <string name="open_location_settings">Open Location Settings</string>
