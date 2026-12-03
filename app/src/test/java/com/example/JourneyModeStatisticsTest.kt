@@ -85,6 +85,40 @@ class JourneyModeStatisticsTest {
     }
 
     @Test
+    fun `recovery boundary does not bridge samples across adjacent active segments`() {
+        val start = 1_700_000_000_000L
+        val journey = JourneyEntity(
+            id = 10L,
+            name = "Recovered journey",
+            transportMode = TransportMode.WALKING,
+            startTimestampMs = start,
+            endTimestampMs = start + 30_000L,
+            status = JourneyStatus.COMPLETED,
+            totalDistanceMeters = 100.0
+        )
+        val segments = listOf(
+            JourneySegmentEntity(
+                1L, 10L, "ACTIVE", TransportMode.WALKING, null,
+                start, start + 10_000L
+            ),
+            // Same-mode adjacent ACTIVE segment represents a recovered session.
+            JourneySegmentEntity(
+                2L, 10L, "ACTIVE", TransportMode.WALKING, null,
+                start + 10_000L, start + 30_000L
+            )
+        )
+        val samples = listOf(
+            sample(1L, start, 0.0, journeyId = 10L),
+            sample(2L, start + 20_000L, 0.001, journeyId = 10L)
+        )
+
+        val result = JourneyModeStatistics.calculate(listOf(journey), segments, samples)
+
+        assertEquals(1, result.countByMode[TransportMode.WALKING])
+        assertEquals(null, result.distanceByMode[TransportMode.WALKING])
+    }
+
+    @Test
     fun `legacy journey without segments keeps its stored primary mode distance`() {
         val journey = JourneyEntity(
             id = 9L,
