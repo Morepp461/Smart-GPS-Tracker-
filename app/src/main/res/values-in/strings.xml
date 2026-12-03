@@ -205,6 +205,7 @@
     <string name="delete_all_data">Hapus Semua Data Lokal</string>
     <string name="delete_all_confirm">Hapus permanen semua riwayat perjalanan, sampel GPS, dan segmen dari perangkat ini?</string>
     <string name="data_deleted">Semua data perjalanan lokal telah dihapus.</string>
+    <string name="data_delete_failed">Data perjalanan gagal dihapus. Silakan coba lagi.</string>
 
     <!-- Widgets -->
     <string name="widget_small_name">Smart GPS Mini</string>
