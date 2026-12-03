@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.database.JourneyEntity
+import com.example.database.JourneySegmentEntity
 import com.example.model.AppLanguage
 import com.example.model.TransportMode
 import com.example.ui.components.LiquidGlassCard
