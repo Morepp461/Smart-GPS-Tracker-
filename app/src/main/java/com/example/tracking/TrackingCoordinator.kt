@@ -772,7 +772,8 @@ class TrackingCoordinator(
                 notifyServiceProfileUpdated()
             }
 
-            // Check idle auto-pause even if GPS stopped emitting fixes
+            // Check idle auto-pause even if GPS stopped emitting fixes.
+            var autoPausedOnTick = false
             if (cur.status == JourneyStatus.TRACKING) {
                 val tickAuto = autoPauseController.onTick(
                     currentStatus = cur.status,
@@ -788,9 +789,7 @@ class TrackingCoordinator(
                         repository.switchSegment(id, "PAUSED_AUTO", cur.currentMode, cur.customModeName, nowMs)
                     }
                     _state.value = _state.value.copy(status = JourneyStatus.PAUSED_AUTO, currentSpeedKmh = 0.0)
-                    persistCurrentJourney(JourneyStatus.PAUSED_AUTO, null)
-                    updateNotificationNow()
-                    WidgetUpdater.refreshWidgets(appContext, _state.value)
+                    autoPausedOnTick = true
                 }
             }
 
@@ -830,6 +829,14 @@ class TrackingCoordinator(
                 locationEnabled = locEnabled,
                 hasPermission = hasPerm
             )
+
+            if (autoPausedOnTick) {
+                // Persist after the timer snapshot so the transition checkpoint
+                // includes the final elapsed second.
+                persistCurrentJourney(JourneyStatus.PAUSED_AUTO, null)
+                updateNotificationNow()
+                WidgetUpdater.refreshWidgets(appContext, _state.value)
+            }
 
             val updated = _state.value
             val totalSeconds = updated.totalDurationMs / 1000L
