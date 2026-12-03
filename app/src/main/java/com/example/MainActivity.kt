@@ -349,10 +349,16 @@ fun SmartGpsTrackerRoot(
                                     .collectAsStateWithLifecycle(initialValue = null)
                                 val second by historyViewModel.observeJourney(route.secondId)
                                     .collectAsStateWithLifecycle(initialValue = null)
+                                val firstSegments by historyViewModel.observeSegments(route.firstId)
+                                    .collectAsStateWithLifecycle(initialValue = emptyList())
+                                val secondSegments by historyViewModel.observeSegments(route.secondId)
+                                    .collectAsStateWithLifecycle(initialValue = emptyList())
 
                                 JourneyComparisonScreen(
                                     first = first,
                                     second = second,
+                                    firstSegments = firstSegments,
+                                    secondSegments = secondSegments,
                                     language = preferences.language,
                                     onBack = { navController.popBackStack() }
                                 )
