@@ -213,4 +213,12 @@
     <string name="widget_large_name">Smart GPS Dasbor</string>
     <string name="widget_large_desc">Menampilkan stopwatch, jarak, kecepatan saat ini, rata-rata, dan akses cepat.</string>
     <string name="widget_open">Buka Aplikasi</string>
+    <string name="section_notification">Notifikasi tracking</string>
+    <string name="setting_notification_interval">Frekuensi pembaruan notifikasi</string>
+    <string name="setting_notification_interval_desc">Pilih seberapa sering notifikasi tracking diperbarui. Perubahan status tetap ditampilkan langsung.</string>
+    <string name="notification_interval_1_minute">Setiap 1 menit</string>
+    <string name="notification_interval_5_minutes">Setiap 5 menit</string>
+    <string name="notification_interval_10_minutes">Setiap 10 menit</string>
+    <string name="notification_interval_30_minutes">Setiap 30 menit</string>
+    <string name="notification_interval_1_hour">Setiap 1 jam</string>
 </resources>
