@@ -117,8 +117,11 @@ class MainTrackingViewModel(application: Application) : AndroidViewModel(applica
 
     fun testTtsVoice(language: TtsLanguage): Boolean = tts.testVoice(language)
 
-    fun deleteAllData() {
-        viewModelScope.launch { coordinator.deleteAllDataSafely() }
+    fun deleteAllData(onResult: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching { coordinator.deleteAllDataSafely() }
+            onResult(result)
+        }
     }
 
     fun hasLocationPermission(): Boolean = coordinator.locationTracker.hasLocationPermission()
