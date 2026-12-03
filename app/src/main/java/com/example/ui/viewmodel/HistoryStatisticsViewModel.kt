@@ -30,7 +30,10 @@ data class AggregateStatistics(
     val totalDistanceMeters: Double = 0.0,
     val totalDurationMs: Long = 0L,
     val totalMovingTimeMs: Long = 0L,
+    val totalStoppedTimeMs: Long = 0L,
+    val totalManualPausedTimeMs: Long = 0L,
     val averageSpeedMovingKmh: Double = 0.0,
+    val averageSpeedTotalKmh: Double = 0.0,
     val fastestMaxSpeedKmh: Double = 0.0,
     val totalCaloriesKcal: Double = 0.0,
     val countByMode: Map<TransportMode, Int> = emptyMap(),
@@ -87,7 +90,10 @@ class HistoryStatisticsViewModel(application: Application) : AndroidViewModel(ap
             val totalDist = journeys.sumOf { it.totalDistanceMeters }
             val totalDur = journeys.sumOf { it.totalDurationMs }
             val totalMoving = journeys.sumOf { it.movingTimeMs }
+            val totalStopped = journeys.sumOf { it.stoppedTimeMs }
+            val totalManualPaused = journeys.sumOf { it.manualPausedTimeMs }
             val avgMoving = DistanceCalculator.calculateAverageSpeedKmh(totalDist, totalMoving)
+            val avgTotal = DistanceCalculator.calculateAverageSpeedKmh(totalDist, totalDur)
             val maxSpd = journeys.maxOf { it.maxSpeedKmh }
             val cals = journeys.sumOf { it.estimatedCaloriesKcal }
             val modeMetrics = JourneyModeStatistics.calculate(journeys, segments, samples)
@@ -96,7 +102,10 @@ class HistoryStatisticsViewModel(application: Application) : AndroidViewModel(ap
                 totalDistanceMeters = totalDist,
                 totalDurationMs = totalDur,
                 totalMovingTimeMs = totalMoving,
+                totalStoppedTimeMs = totalStopped,
+                totalManualPausedTimeMs = totalManualPaused,
                 averageSpeedMovingKmh = avgMoving,
+                averageSpeedTotalKmh = avgTotal,
                 fastestMaxSpeedKmh = maxSpd,
                 totalCaloriesKcal = cals,
                 countByMode = modeMetrics.countByMode,
