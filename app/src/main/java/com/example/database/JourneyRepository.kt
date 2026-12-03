@@ -65,6 +65,7 @@ class JourneyRepository(
     val completedJourneys: Flow<List<JourneyEntity>> = journeyDao.observeCompletedJourneys()
     val allJourneys: Flow<List<JourneyEntity>> = journeyDao.observeAllJourneys()
     val allSegments: Flow<List<JourneySegmentEntity>> = segmentDao.observeAllSegments()
+    val allSamples: Flow<List<LocationSampleEntity>> = sampleDao.observeAllSamples()
 
     fun observeJourney(id: Long): Flow<JourneyEntity?> = journeyDao.observeJourneyById(id)
 
