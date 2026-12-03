@@ -27,11 +27,7 @@ class PdfExportInstrumentedTest {
             .build()
 
         try {
-            val repository = JourneyRepository(
-                database.journeyDao(),
-                database.locationSampleDao(),
-                database.journeySegmentDao()
-            )
+            val repository = JourneyRepository(database)
             val startMs = System.currentTimeMillis()
             val journeyId = repository.createJourney(
                 name = "PDF export verification",
