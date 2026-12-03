@@ -37,7 +37,7 @@
 
     <!-- Permissions -->
     <string name="permission_location_title">Location Access Required</string>
-    <string name="permission_location_rationale">Smart GPS Tracker needs precise location access to record your route, calculate distance, and measure speed. All data stays strictly on your device.</string>
+    <string name="permission_location_rationale">Smart GPS Tracker needs precise location access to record your route, calculate distance, and measure speed. Journey records stay on this device; online map tiles may send requests to OpenStreetMap that reveal the map area being viewed.</string>
     <string name="permission_notification_title">Tracking Notification</string>
     <string name="permission_notification_rationale">Notification permission lets the app display your live stopwatch, distance, and quick Pause/Stop controls while tracking in the background.</string>
     <string name="grant_permission">Grant Permission</string>
@@ -139,7 +139,7 @@
     <string name="delete_journey_confirm">Delete this journey permanently from your device?</string>
     <string name="delete">Delete</string>
     <string name="segments_title">Transport Segments</string>
-    <string name="samples_summary">GPS Samples: %1$d valid / %2$d filtered</string>
+    <string name="samples_summary">GPS samples (valid / filtered): %1$d / %2$d</string>
 
     <!-- Statistics & Charts -->
     <string name="statistics_title">Statistics Overview</string>
@@ -202,7 +202,7 @@
     <string name="segment_paused_manual">Manual pause</string>
     <string name="segment_paused_auto">Auto pause</string>
     <string name="transport_segments">Transport segments</string>
-    <string name="time_categories_note">Stopped Time includes Auto Pause; Manual Paused Time is counted separately.</string>
+    <string name="time_categories_note">Total Time includes the full journey duration. Stopped Time includes Auto Pause; Manual Paused Time is counted separately.</string>
     <string name="battery_optimization_title">Battery Saver &amp; OEM Background Limits</string>
     <string name="battery_optimization_desc">Some devices (such as Infinix/XOS or aggressive battery savers) may pause background tracking. Exclude this app from battery restrictions for reliable long trips. Tracking cannot continue if the phone shuts down, is force-stopped, or revokes permissions.</string>
     <string name="open_battery_settings">Battery Settings</string>
