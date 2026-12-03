@@ -1,11 +1,14 @@
 package com.example.map
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Color as AndroidColor
 import android.graphics.Paint as AndroidPaint
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
 import com.example.tracking.RoutePoint
+import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
@@ -120,6 +124,29 @@ fun RouteMapView(
             )
         }
 
+        // Required attribution for OpenStreetMap data and tile requests.
+        Text(
+            text = "© OpenStreetMap contributors",
+            color = Color.White,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(6.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color.Black.copy(alpha = 0.68f))
+                .clickable {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://www.openstreetmap.org/copyright")
+                            )
+                        )
+                    }
+                }
+                .padding(horizontal = 7.dp, vertical = 4.dp)
+        )
+
         // Offline notice pill (never blocks GPS tracking)
         if (!isOnline || osmFailed) {
             Surface(
@@ -184,6 +211,9 @@ private fun OsmMapContainer(
 
     val mapView = remember {
         runCatching {
+            // Identify this app to the public OSM tile service instead of using a generic library UA.
+            Configuration.getInstance().userAgentValue =
+                "SmartGPSTracker/1.0 (https://github.com/Morepp461/Smart-GPS-Tracker-)"
             MapView(context).apply {
                 setTileSource(TileSourceFactory.MAPNIK)
                 setMultiTouchControls(true)
