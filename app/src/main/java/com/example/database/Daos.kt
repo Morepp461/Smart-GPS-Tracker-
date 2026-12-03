@@ -56,6 +56,9 @@ interface JourneyDao {
 
 @Dao
 interface LocationSampleDao {
+    @Query("SELECT * FROM location_samples ORDER BY journeyId ASC, timestampMs ASC")
+    fun observeAllSamples(): Flow<List<LocationSampleEntity>>
+
     @Query("SELECT * FROM location_samples WHERE journeyId = :journeyId ORDER BY timestampMs ASC")
     fun observeSamplesForJourney(journeyId: Long): Flow<List<LocationSampleEntity>>
 
