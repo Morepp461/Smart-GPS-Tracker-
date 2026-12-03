@@ -13,13 +13,13 @@ Smart GPS Tracker is an offline-first Android application for recording real-tim
 - **Background Foreground Service (`tracking/`):** `TrackingService` (`foregroundServiceType="location"`) owns location collection, distance & time calculation, periodic local Room checkpoints, 1-minute single-notification updates with Pause/Resume/Stop/Open actions, and 1-minute TTS announcements.
 - **Interrupted Session Recovery:** Detects unfinished sessions after crash, OS termination, or device restart (`BootRecoveryReceiver`) and offers Recover, Finish & Save, or Discard.
 - **Auto Pause & Auto Resume:** Multi-sample hysteresis detector preventing GPS drift oscillation, cleanly separated from manual pause.
-- **Text-to-Speech (`speech/`):** Independent 1-minute Indonesian and English announcements with overlap protection, active phone call detection, Test Voice, and configurable spoken fields.
+- **Text-to-Speech (`speech/`):** Independent 1-minute Indonesian and English announcements with overlap protection, phone-call suppression, media-mute detection, DND suppression when Android exposes the policy state, navigation-guidance audio attributes, Test Voice, and configurable spoken fields. No DND-bypass or notification-policy permission is requested.
 - **Live Map (`map/`):** Provider abstraction with OSMDroid online tiles and automatic offline vector route canvas rendering so GPS recording continues uninterrupted without internet.
-- **Local Database (`database/`):** Room database (`JourneyEntity`, `LocationSampleEntity`, `JourneySegmentEntity`) with schema migration support and DataStore Preferences (`settings/`).
+- **Local Database (`database/`):** Versioned Room database (`JourneyEntity`, `LocationSampleEntity`, `JourneySegmentEntity`) with exported schema snapshots, explicit foreign keys, and destructive fallback migration disabled, plus DataStore Preferences (`settings/`). The current database is schema version 1; no legacy migration is required yet.
 - **Statistics, History & Comparison (`history/`, `statistics/`):** Newest-first history, search, mode filters, rename, notes, delete, 2-journey side-by-side comparison, Speed & Elevation graphs, and estimated calories.
 - **Local Export & Share (`export/`):** Storage Access Framework GPX, CSV, PDF report (`PdfDocument`), and 1080x1350 Share Summary PNG via Android Share Sheet.
 - **Home-Screen Widgets (`widget/`):** Jetpack Glance `SmallTrackingWidget` and `LargeTrackingWidget` reflecting live tracking status, stopwatch, distance, and speeds.
-- **Localization & Design (`ui/`):** Full Indonesian (`values-in`) and English (`values`) support, Light / Dark / System themes combining Sporty Black-Red, Minimalist, and Liquid Glass surfaces.
+- **Localization & Design (`ui/`):** Full Indonesian (`values-in`) and English (`values`) resource parity, Light / Dark / System themes combining Sporty Black-Red, Minimalist, and Liquid Glass surfaces. Launcher icons use vector adaptive, legacy fallback, and Android 13+ monochrome resources.
 
 ## Build Instructions
 
@@ -41,7 +41,7 @@ gradlew.bat :app:lintDebug
 gradlew.bat :app:assembleRelease
 ```
 
-The release build requires a valid signing keystore. Keep signing credentials outside version control and provide them through `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD`. Debug APKs are signed with the repository's shared development-only `debug.keystore` so successive debug builds can update the same installation. This key is not for release signing.
+The release build requires a valid signing keystore. Keep signing credentials outside version control and provide them through `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD`. The configured release key alias is `upload`. Debug APKs are signed with the repository's shared development-only `debug.keystore` so successive debug builds can update the same installation. This key is not for release signing.
 
 ## CSV Export Schema
 
