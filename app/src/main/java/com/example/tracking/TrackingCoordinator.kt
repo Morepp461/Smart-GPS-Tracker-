@@ -857,11 +857,17 @@ class TrackingCoordinator(
                 breakNextRouteSegment = true
             }
 
+            val hasPerm = locationTracker.hasLocationPermission()
             _state.value = cur.copy(
                 isLocationEnabled = enabled,
-                gpsStatus = if (!enabled) GpsStatus.UNAVAILABLE else GpsStatus.ACQUIRING,
+                hasLocationPermission = hasPerm,
+                gpsStatus = if (!enabled || !hasPerm) GpsStatus.UNAVAILABLE else GpsStatus.ACQUIRING,
                 currentSpeedKmh = 0.0,
-                errorMessageResId = if (!enabled) R.string.gps_disabled_error else null
+                errorMessageResId = when {
+                    !hasPerm -> R.string.gps_permission_needed
+                    !enabled -> R.string.gps_disabled_error
+                    else -> null
+                }
             )
         }
     }
