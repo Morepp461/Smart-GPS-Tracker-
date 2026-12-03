@@ -5,9 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
-import android.location.LocationListener
 import android.location.LocationManager
-import android.os.Bundle
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import com.example.model.GpsProfile
@@ -26,20 +24,20 @@ class FusedLocationTracker(private val context: Context) {
         context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
 
     private var activeCallback: LocationCallback? = null
-    private var activeGpsListener: LocationListener? = null
     private var currentProfile: GpsProfile = GpsProfile.BALANCED
 
-    fun hasLocationPermission(): Boolean {
-        val fine = ContextCompat.checkSelfPermission(
+    /** Precise location is required for route and distance tracking. */
+    fun hasLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
-        val coarse = ContextCompat.checkSelfPermission(
+
+    fun hasApproximateLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.ACCESS_COARSE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
-        return fine || coarse
-    }
 
     fun isLocationEnabled(): Boolean {
         val manager = locationManager ?: return false
@@ -89,38 +87,9 @@ class FusedLocationTracker(private val context: Context) {
             fusedClient.requestLocationUpdates(request, callback, Looper.getMainLooper())
         }
 
-        // Also register passive/GPS provider state listener to detect GPS toggle off/on immediately
-        val listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                // FusedLocationProvider is primary; direct GPS fix used if Fused is silent
-                if (activeCallback == null) {
-                    onFix(location.toRawGpsFix())
-                }
-            }
+        // Fused Location Provider is the sole sample source. A second direct GPS
+        // listener would risk duplicate samples and double-counted distance.
 
-            override fun onProviderEnabled(provider: String) {
-                onProviderStateChanged(isLocationEnabled())
-            }
-
-            override fun onProviderDisabled(provider: String) {
-                onProviderStateChanged(isLocationEnabled())
-            }
-
-            @Deprecated("Deprecated in API 29")
-            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
-        }
-        activeGpsListener = listener
-        runCatching {
-            if (locationManager?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true) {
-                locationManager.requestLocationUpdates(
-                    LocationManager.GPS_PROVIDER,
-                    intervalMs * 2,
-                    3f,
-                    listener,
-                    Looper.getMainLooper()
-                )
-            }
-        }
     }
 
     fun updateProfile(
@@ -138,10 +107,7 @@ class FusedLocationTracker(private val context: Context) {
             runCatching { fusedClient.removeLocationUpdates(cb) }
         }
         activeCallback = null
-        activeGpsListener?.let { listener ->
-            runCatching { locationManager?.removeUpdates(listener) }
-        }
-        activeGpsListener = null
+
     }
 
     private fun Location.toRawGpsFix(): RawGpsFix = RawGpsFix(
