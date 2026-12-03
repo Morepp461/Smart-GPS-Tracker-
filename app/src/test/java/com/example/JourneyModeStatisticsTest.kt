@@ -119,6 +119,39 @@ class JourneyModeStatisticsTest {
     }
 
     @Test
+    fun `pause segments from another journey do not remove this journey distance`() {
+        val start = 1_700_000_000_000L
+        val journey = JourneyEntity(
+            id = 12L,
+            name = "Independent journey",
+            transportMode = TransportMode.BICYCLE,
+            startTimestampMs = start,
+            endTimestampMs = start + 20_000L,
+            status = JourneyStatus.COMPLETED,
+            totalDistanceMeters = 11.0
+        )
+        val segments = listOf(
+            JourneySegmentEntity(
+                1L, 12L, "ACTIVE", TransportMode.BICYCLE, null,
+                start, start + 20_000L
+            ),
+            JourneySegmentEntity(
+                2L, 99L, "PAUSED_MANUAL", TransportMode.WALKING, null,
+                start + 5_000L, start + 15_000L
+            )
+        )
+        val samples = listOf(
+            sample(1L, start, 0.0, journeyId = 12L),
+            sample(2L, start + 10_000L, 0.0001, journeyId = 12L)
+        )
+
+        val result = JourneyModeStatistics.calculate(listOf(journey), segments, samples)
+        val expected = DistanceCalculator.haversineDistanceMeters(0.0, 0.0, 0.0001, 0.0)
+
+        assertEquals(expected, result.distanceByMode[TransportMode.BICYCLE]!!, 0.001)
+    }
+
+    @Test
     fun `legacy journey without segments keeps its stored primary mode distance`() {
         val journey = JourneyEntity(
             id = 9L,
