@@ -41,39 +41,39 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Generate Gradle Wrapper
-        run: gradle wrapper --gradle-version 9.3.1 --distribution-type bin --no-daemon
-
-      - name: Commit Gradle Wrapper
-        if: github.event_name == 'push'
-        run: |
-          git add gradlew gradlew.bat gradle/wrapper/gradle-wrapper.jar gradle/wrapper/gradle-wrapper.properties
-          if ! git diff --cached --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "build: add Gradle Wrapper"
-            git push
-          fi
-
       - name: Run unit and Robolectric tests
         run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
-
-      - name: Commit Room schema snapshots
-        if: github.event_name == 'push'
-        run: |
-          git add app/schemas
-          if ! git diff --cached --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "build(database): commit Room schema snapshot"
-            git push
-          fi
 
       - name: Run Android lint
         run: gradle :app:lintDebug --no-daemon --stacktrace
 
       - name: Assemble debug APK
         run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Generate Gradle Wrapper
+        run: gradle wrapper --gradle-version 9.3.1 --distribution-type bin --no-daemon
+
+      - name: Commit Gradle Wrapper and Room schema
+        if: github.event_name == 'push'
+        run: |
+          git add gradlew gradlew.bat gradle/wrapper/gradle-wrapper.jar gradle/wrapper/gradle-wrapper.properties app/schemas
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "build: add Gradle Wrapper and Room schema"
+            for attempt in 1 2 3; do
+              if git push origin HEAD:"$GITHUB_REF"; then
+                exit 0
+              fi
+              git fetch origin "$GITHUB_REF_NAME"
+              if git cat-file -e "origin/$GITHUB_REF_NAME:gradlew" 2>/dev/null; then
+                echo "Gradle Wrapper was committed by another workflow run."
+                exit 0
+              fi
+              git rebase "origin/$GITHUB_REF_NAME"
+            done
+            exit 1
+          fi
 
       - name: Upload debug APK
         if: success()
