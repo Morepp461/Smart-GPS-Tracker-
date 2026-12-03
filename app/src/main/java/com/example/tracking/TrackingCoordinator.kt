@@ -653,7 +653,7 @@ class TrackingCoordinator(
                     totalDurationMs = updated.totalDurationMs,
                     distanceMeters = updated.totalDistanceMeters,
                     currentSpeedKmh = updated.currentSpeedKmh,
-                    averageSpeedKmh = updated.averageSpeedMovingKmh
+                    averageSpeedKmh = updated.averageSpeedMovingKmh.takeIf { updated.totalDistanceMeters > 0.0 && updated.movingTimeMs > 1_000L }
                 )
                 WidgetUpdater.refreshWidgets(appContext, updated)
             }
@@ -810,7 +810,7 @@ class TrackingCoordinator(
             totalDurationMs = cur.totalDurationMs,
             distanceMeters = cur.totalDistanceMeters,
             currentSpeedKmh = cur.currentSpeedKmh,
-            averageSpeedKmh = cur.averageSpeedMovingKmh
+            averageSpeedKmh = cur.averageSpeedMovingKmh.takeIf { cur.totalDistanceMeters > 0.0 && cur.movingTimeMs > 1_000L }
         )
     }
 
