@@ -56,9 +56,6 @@ interface JourneyDao {
 
 @Dao
 interface LocationSampleDao {
-    @Query("SELECT * FROM location_samples ORDER BY journeyId ASC, timestampMs ASC")
-    fun observeAllSamples(): Flow<List<LocationSampleEntity>>
-
     @Query("SELECT * FROM location_samples WHERE journeyId = :journeyId ORDER BY timestampMs ASC")
     fun observeSamplesForJourney(journeyId: Long): Flow<List<LocationSampleEntity>>
 
@@ -69,6 +66,11 @@ interface LocationSampleDao {
         "SELECT * FROM location_samples WHERE journeyId = :journeyId AND isValid = 1 ORDER BY timestampMs ASC"
     )
     suspend fun getValidSamplesForJourney(journeyId: Long): List<LocationSampleEntity>
+
+    @Query(
+        "SELECT s.* FROM location_samples AS s INNER JOIN journeys AS j ON j.id = s.journeyId WHERE j.status = 'COMPLETED' ORDER BY s.journeyId ASC, s.timestampMs ASC"
+    )
+    suspend fun getSamplesForCompletedJourneys(): List<LocationSampleEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(sample: LocationSampleEntity): Long
