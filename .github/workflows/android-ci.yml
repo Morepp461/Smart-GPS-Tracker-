@@ -8,8 +8,6 @@ on:
   push:
     branches:
       - main
-      - "fix/**"
-      - "feature/**"
   pull_request:
     branches:
       - main
@@ -58,6 +56,7 @@ jobs:
       - name: Verify committed Gradle Wrapper and Room schema
         run: |
           test -x ./gradlew
+          test -f ./gradlew.bat
           test -f gradle/wrapper/gradle-wrapper.jar
           test -f gradle/wrapper/gradle-wrapper.properties
           test -f app/schemas/com.example.database.SmartGpsDatabase/1.json
@@ -112,16 +111,13 @@ jobs:
 
       - name: Run PDF instrumentation test on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-          ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL: "60"
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 1200
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -accel off
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
           disable-animations: true
           script: ./gradlew :app:connectedDebugAndroidTest --no-daemon --no-configuration-cache --stacktrace
 
