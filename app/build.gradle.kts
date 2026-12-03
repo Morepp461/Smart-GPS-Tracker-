@@ -13,6 +13,13 @@ android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
+  // Both Indonesian and English are bundled because the app supports an in-app language switch.
+  bundle {
+    language {
+      enableSplit = false
+    }
+  }
+
   defaultConfig {
     applicationId = "com.aistudio.smartgpstracker.mrxqkp"
     minSdk = 24
