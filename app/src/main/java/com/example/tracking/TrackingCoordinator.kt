@@ -447,9 +447,21 @@ class TrackingCoordinator(
                 cur.journeyId?.let { id ->
                     repository.switchSegment(id, segmentType, newMode, cleanCustom, nowMs)
                 }
+                // A mode boundary changes plausibility limits and speed smoothing.
+                // Re-anchor so no distance/speed sample is carried across modes.
+                locationValidator.reset()
+                autoPauseController.reset()
+                lastRawFix = null
+                gpsAcquisitionStartedAtMs = nowMs
+                breakNextRouteSegment = true
+                locationTracker.setMovingState(false)
                 _state.value = cur.copy(
                     currentMode = newMode,
-                    customModeName = cleanCustom
+                    customModeName = cleanCustom,
+                    currentSpeedKmh = if (cur.status == JourneyStatus.TRACKING) null else 0.0,
+                    gpsStatus = if (
+                        locationTracker.hasLocationPermission() && locationTracker.isLocationEnabled()
+                    ) GpsStatus.ACQUIRING else GpsStatus.UNAVAILABLE
                 )
                 persistCurrentJourney(cur.status, null)
                 WidgetUpdater.refreshWidgets(appContext, _state.value)
