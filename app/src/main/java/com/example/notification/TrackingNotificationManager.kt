@@ -151,7 +151,7 @@ class TrackingNotificationManager(private val context: Context) {
         currentSpeedKmh: Double?,
         averageSpeedKmh: Double?
     ) {
-        if (!hasNotificationPermission()) return
+        if (!hasNotificationPermission(TRACKING_CHANNEL_ID)) return
         val notification = buildTrackingNotification(
             language = language,
             status = status,
@@ -167,7 +167,7 @@ class TrackingNotificationManager(private val context: Context) {
 
     @SuppressLint("MissingPermission") // Runtime permission is checked by hasNotificationPermission().
     fun showRecoveryNotification(language: AppLanguage = AppLanguage.SYSTEM) {
-        if (!hasNotificationPermission()) return
+        if (!hasNotificationPermission(RECOVERY_CHANNEL_ID)) return
         ensureChannels(language)
         val resCtx = LocaleHelper.localizedContext(context, language)
         val openIntent = PendingIntent.getActivity(
@@ -203,7 +203,7 @@ class TrackingNotificationManager(private val context: Context) {
         }
     }
 
-    fun hasNotificationPermission(): Boolean {
+    fun hasNotificationPermission(channelId: String = TRACKING_CHANNEL_ID): Boolean {
         val runtimePermissionGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
                 context,
@@ -212,6 +212,14 @@ class TrackingNotificationManager(private val context: Context) {
         } else {
             true
         }
-        return runtimePermissionGranted && NotificationManagerCompat.from(context).areNotificationsEnabled()
+        if (!runtimePermissionGranted || !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            return false
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = context.getSystemService(NotificationManager::class.java)
+                ?.getNotificationChannel(channelId)
+            if (channel?.importance == NotificationManager.IMPORTANCE_NONE) return false
+        }
+        return true
     }
 }
