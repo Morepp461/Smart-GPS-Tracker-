@@ -1,6 +1,7 @@
 package com.example.notification
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -141,6 +142,7 @@ class TrackingNotificationManager(private val context: Context) {
             .build()
     }
 
+    @SuppressLint("MissingPermission") // Runtime permission is checked by hasNotificationPermission().
     fun updateTrackingNotification(
         language: AppLanguage,
         status: JourneyStatus,
@@ -163,6 +165,7 @@ class TrackingNotificationManager(private val context: Context) {
         }
     }
 
+    @SuppressLint("MissingPermission") // Runtime permission is checked by hasNotificationPermission().
     fun showRecoveryNotification(language: AppLanguage = AppLanguage.SYSTEM) {
         if (!hasNotificationPermission()) return
         ensureChannels(language)
@@ -201,7 +204,7 @@ class TrackingNotificationManager(private val context: Context) {
     }
 
     fun hasNotificationPermission(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val runtimePermissionGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS
@@ -209,5 +212,6 @@ class TrackingNotificationManager(private val context: Context) {
         } else {
             true
         }
+        return runtimePermissionGranted && NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 }
