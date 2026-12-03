@@ -102,6 +102,8 @@ class FusedLocationTracker(private val context: Context) {
         if (shouldRestart) requestUpdates()
     }
 
+    fun isUpdating(): Boolean = activeCallback != null
+
     /** Called by the tracking coordinator only when movement classification changes. */
     fun setMovingState(moving: Boolean) {
         if (isMoving == moving) return
