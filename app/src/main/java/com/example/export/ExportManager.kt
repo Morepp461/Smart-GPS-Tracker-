@@ -16,6 +16,8 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import com.example.R
 import com.example.database.JourneyDetails
+import com.example.database.recordedRouteSamples
+import com.example.database.hasRouteGapBefore
 import com.example.database.JourneyEntity
 import com.example.database.LocationSampleEntity
 import com.example.model.AppLanguage
@@ -35,7 +37,7 @@ class ExportManager(private val context: Context) {
 
     fun buildGpxString(details: JourneyDetails): String {
         val journey = details.journey
-        val validSamples = details.samples.filter { it.isValid }
+        val validSamples = details.recordedRouteSamples()
         val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }
@@ -52,14 +54,21 @@ class ExportManager(private val context: Context) {
             appendLine("  <trk>")
             appendLine("    <name>${escapeXml(journey.name)}</name>")
             appendLine("    <type>${escapeXml(journey.customModeName ?: journey.transportMode.name)}</type>")
-            appendLine("    <trkseg>")
-            for (s in validSamples) {
-                appendLine("""      <trkpt lat="${s.latitude}" lon="${s.longitude}">""")
-                s.altitudeMeters?.let { appendLine("        <ele>$it</ele>") }
-                appendLine("        <time>${isoFormat.format(Date(s.timestampMs))}</time>")
+            var previous: LocationSampleEntity? = null
+            var segmentOpen = false
+            for (sample in validSamples) {
+                if (!segmentOpen || details.hasRouteGapBefore(sample, previous)) {
+                    if (segmentOpen) appendLine("    </trkseg>")
+                    appendLine("    <trkseg>")
+                    segmentOpen = true
+                }
+                appendLine("""      <trkpt lat="${sample.latitude}" lon="${sample.longitude}">""")
+                sample.altitudeMeters?.let { appendLine("        <ele>$it</ele>") }
+                appendLine("        <time>${isoFormat.format(Date(sample.timestampMs))}</time>")
                 appendLine("      </trkpt>")
+                previous = sample
             }
-            appendLine("    </trkseg>")
+            if (segmentOpen) appendLine("    </trkseg>")
             appendLine("  </trk>")
             appendLine("</gpx>")
         }
@@ -117,7 +126,7 @@ class ExportManager(private val context: Context) {
         val resCtx = LocaleHelper.localizedContext(context, language)
         val locale = LocaleHelper.resolveLocale(language)
         val j = details.journey
-        val validSamples = details.samples.filter { it.isValid }
+        val validSamples = details.recordedRouteSamples()
 
         val pdf = PdfDocument()
         var pageNumber = 0
@@ -225,7 +234,7 @@ class ExportManager(private val context: Context) {
             canvas.drawText(resCtx.getString(R.string.route_map).uppercase(locale), 32f, y, sectionPaint)
             y += 12f
             val mapRect = RectF(32f, y, 563f, y + 185f)
-            drawRouteOnAndroidCanvas(canvas, mapRect, validSamples, isDark = false)
+            drawRouteOnAndroidCanvas(canvas, mapRect, details, isDark = false)
             y += 206f
 
             if (j.notes.isNotBlank()) {
@@ -281,7 +290,7 @@ class ExportManager(private val context: Context) {
         val resCtx = LocaleHelper.localizedContext(context, language)
         val locale = LocaleHelper.resolveLocale(language)
         val j = details.journey
-        val validSamples = details.samples.filter { it.isValid }
+        val validSamples = details.recordedRouteSamples()
         val unavailable = resCtx.getString(R.string.unavailable)
 
         val width = 1080
@@ -332,7 +341,7 @@ class ExportManager(private val context: Context) {
 
         // Route Preview Card
         val routeRect = RectF(64f, 240f, width - 64f, 700f)
-        drawRouteOnAndroidCanvas(canvas, routeRect, validSamples, isDark = true)
+        drawRouteOnAndroidCanvas(canvas, routeRect, details, isDark = true)
 
         // Glass Stats Grid
         val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -440,9 +449,10 @@ class ExportManager(private val context: Context) {
     private fun drawRouteOnAndroidCanvas(
         canvas: Canvas,
         rect: RectF,
-        samples: List<LocationSampleEntity>,
+        details: JourneyDetails,
         isDark: Boolean
     ) {
+        val samples = details.recordedRouteSamples()
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (isDark) Color.parseColor("#161A22") else Color.parseColor("#F3F4F6")
         }
@@ -475,9 +485,11 @@ class ExportManager(private val context: Context) {
 
         if (pts.size >= 2) {
             val path = Path().apply {
-                moveTo(pts.first().first, pts.first().second)
-                for (i in 1 until pts.size) {
-                    lineTo(pts[i].first, pts[i].second)
+                pts.forEachIndexed { index, point ->
+                    val previous = samples.getOrNull(index - 1)
+                    val gapBefore = details.hasRouteGapBefore(samples[index], previous)
+                    if (index == 0 || gapBefore) moveTo(point.first, point.second)
+                    else lineTo(point.first, point.second)
                 }
             }
             val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
