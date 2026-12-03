@@ -115,7 +115,13 @@ class TrackingCoordinator(
     ) {
         scope.launch {
             mutex.withLock {
-                if (_state.value.isActive) return@withLock
+                if (_state.value.isActive || _interruptedSession.value != null) return@withLock
+                // A process can be relaunched before the initial recovery check finishes.
+                // Never create a second journey while an unfinished record still exists.
+                if (repository.getLatestUnfinishedJourney() != null) {
+                    checkForInterruptedSession()
+                    return@withLock
+                }
                 // Do not create a journey that cannot produce a reliable GPS route.
                 val hasPreciseLocation = locationTracker.hasLocationPermission()
                 val gpsEnabled = locationTracker.isLocationEnabled()
@@ -456,10 +462,7 @@ class TrackingCoordinator(
             var completedId: Long? = null
             mutex.withLock {
                 val cur = _state.value
-                if (!cur.isActive) {
-                    onFinished?.invoke(null)
-                    return@withLock
-                }
+                if (!cur.isActive) return@withLock
                 val finalSnap = timer.stop()
                 val endMs = System.currentTimeMillis()
                 val journeyId = cur.journeyId
