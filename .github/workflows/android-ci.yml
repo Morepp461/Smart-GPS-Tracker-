@@ -44,7 +44,7 @@ jobs:
       - name: Run unit and Robolectric tests
         run: |
           for attempt in 1 2 3; do
-            if gradle :app:testDebugUnitTest --no-daemon --no-configuration-cache --stacktrace; then
+            if ./gradlew :app:testDebugUnitTest --no-daemon --no-configuration-cache --stacktrace; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
@@ -66,16 +66,16 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
           disable-animations: true
-          script: gradle :app:connectedDebugAndroidTest --no-daemon --no-configuration-cache --stacktrace
+          script: ./gradlew :app:connectedDebugAndroidTest --no-daemon --no-configuration-cache --stacktrace
 
       - name: Run Android lint
-        run: gradle :app:lintDebug --no-daemon --no-configuration-cache --stacktrace
+        run: ./gradlew :app:lintDebug --no-daemon --no-configuration-cache --stacktrace
 
       - name: Assemble debug APK
-        run: gradle :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
+        run: ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
 
       - name: Generate Gradle Wrapper
-        run: gradle wrapper --gradle-version 9.3.1 --distribution-type bin --no-daemon --no-configuration-cache
+        run: ./gradlew wrapper --gradle-version 9.3.1 --distribution-type bin --no-daemon --no-configuration-cache
 
       - name: Commit Gradle Wrapper and Room schema
         if: github.event_name == 'push'
@@ -115,6 +115,8 @@ jobs:
           name: android-verification-reports
           path: |
             app/build/reports/tests/
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
             app/build/reports/lint-results-debug.html
           if-no-files-found: ignore
           retention-days: 14
