@@ -47,7 +47,7 @@ The release build requires a valid signing keystore. Keep signing credentials ou
 
 CSV exports contain two documented sections:
 - `metric,value,unit`: one row per journey statistic, with explicit units and `Unavailable` when a speed metric cannot be measured.
-- `# LOCATION SAMPLES`: one row per stored sample, including UTC timestamp, coordinates, accuracy, optional elevation/speed/bearing, validation status, and rejection reason.
+- `# LOCATION SAMPLES`: one row per stored sample, including UTC timestamp, coordinates, accuracy, optional elevation/speed/bearing, journey segment type, validation status, and rejection reason.
 
 Values use a locale-independent decimal point and UTC ISO-8601 timestamps so the file can be imported consistently by spreadsheet tools.
 
