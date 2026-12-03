@@ -23,7 +23,7 @@ Smart GPS Tracker is an offline-first Android application for recording real-tim
 
 ## Build Instructions
 
-Requirements: JDK 17 and Android SDK Platform 36.1 (plus the Android SDK packages required by Gradle).
+Requirements: JDK 21 and Android SDK Platform 36.1 (plus the Android SDK packages required by Gradle).
 
 The repository includes the Gradle Wrapper. Use the wrapper so every environment runs the project's pinned Gradle version:
 
