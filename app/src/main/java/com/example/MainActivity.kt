@@ -366,13 +366,13 @@ fun SmartGpsTrackerRoot(
             val pendingRecovery = interrupted
             if (pendingRecovery != null && !trackingState.isActive) {
                 val j = pendingRecovery.journey
+                val canRecover = trackingState.hasLocationPermission && trackingState.isLocationEnabled
                 AlertDialog(
                     onDismissRequest = {},
                     title = { Text(stringResource(R.string.recovery_title)) },
                     text = {
                         Column {
                             Text(stringResource(R.string.recovery_message))
-                            val canRecover = trackingState.hasLocationPermission && trackingState.isLocationEnabled
                             if (!canRecover || trackingState.errorMessageResId != null) {
                                 Spacer(Modifier.height(8.dp))
                                 Text(
