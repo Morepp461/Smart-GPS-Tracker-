@@ -166,18 +166,30 @@ fun JourneyComparisonScreen(
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                         CompareRow(
                             label = stringResource(R.string.metric_avg_speed_moving),
-                            valA = "${Formatters.formatSpeedKmh(first.averageSpeedMovingKmh)} $unitKmh",
-                            valB = "${Formatters.formatSpeedKmh(second.averageSpeedMovingKmh)} $unitKmh",
-                            highlightA = first.averageSpeedMovingKmh > second.averageSpeedMovingKmh,
-                            highlightB = second.averageSpeedMovingKmh > first.averageSpeedMovingKmh
+                            valA = first.averageSpeedMovingKmh.takeIf {
+                                first.totalDistanceMeters > 0.0 && first.movingTimeMs > 1_000L
+                            }?.let { "${Formatters.formatSpeedKmh(it)} $unitKmh" } ?: stringResource(R.string.unavailable),
+                            valB = second.averageSpeedMovingKmh.takeIf {
+                                second.totalDistanceMeters > 0.0 && second.movingTimeMs > 1_000L
+                            }?.let { "${Formatters.formatSpeedKmh(it)} $unitKmh" } ?: stringResource(R.string.unavailable),
+                            highlightA = first.totalDistanceMeters > 0.0 && first.movingTimeMs > 1_000L &&
+                                (second.totalDistanceMeters <= 0.0 || second.movingTimeMs <= 1_000L ||
+                                    first.averageSpeedMovingKmh > second.averageSpeedMovingKmh),
+                            highlightB = second.totalDistanceMeters > 0.0 && second.movingTimeMs > 1_000L &&
+                                (first.totalDistanceMeters <= 0.0 || first.movingTimeMs <= 1_000L ||
+                                    second.averageSpeedMovingKmh > first.averageSpeedMovingKmh)
                         )
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                         CompareRow(
                             label = stringResource(R.string.metric_max_speed),
-                            valA = "${Formatters.formatSpeedKmh(first.maxSpeedKmh)} $unitKmh",
-                            valB = "${Formatters.formatSpeedKmh(second.maxSpeedKmh)} $unitKmh",
-                            highlightA = first.maxSpeedKmh > second.maxSpeedKmh,
-                            highlightB = second.maxSpeedKmh > first.maxSpeedKmh
+                            valA = first.maxSpeedKmh.takeIf { it > 0.0 }
+                                ?.let { "${Formatters.formatSpeedKmh(it)} $unitKmh" } ?: stringResource(R.string.unavailable),
+                            valB = second.maxSpeedKmh.takeIf { it > 0.0 }
+                                ?.let { "${Formatters.formatSpeedKmh(it)} $unitKmh" } ?: stringResource(R.string.unavailable),
+                            highlightA = first.maxSpeedKmh > 0.0 &&
+                                (second.maxSpeedKmh <= 0.0 || first.maxSpeedKmh > second.maxSpeedKmh),
+                            highlightB = second.maxSpeedKmh > 0.0 &&
+                                (first.maxSpeedKmh <= 0.0 || second.maxSpeedKmh > first.maxSpeedKmh)
                         )
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                         CompareRow(
