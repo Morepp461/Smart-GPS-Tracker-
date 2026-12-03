@@ -80,7 +80,7 @@
     <string name="metric_total_duration">Total Duration</string>
     <string name="metric_moving_time">Moving Time</string>
     <string name="metric_stopped_time">Stopped Time</string>
-    <string name="metric_paused_time">Paused Time</string>
+    <string name="metric_paused_time">Manual Paused Time</string>
     <string name="metric_distance">Total Distance</string>
     <string name="metric_current_speed">Current Speed</string>
     <string name="metric_avg_speed">Average Speed</string>
