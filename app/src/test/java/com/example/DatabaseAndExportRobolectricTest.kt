@@ -16,7 +16,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,6 +51,16 @@ class DatabaseAndExportRobolectricTest {
     fun `GPX route splits after auto pause and excludes paused location samples`() = runTest {
         val startMs = 1_700_100_000_000L
         val id = repository.createJourney("Paused Route", TransportMode.WALKING, null, startMs)
+        repository.insertSample(
+            LocationSampleEntity(
+                journeyId = id,
+                latitude = -6.2000,
+                longitude = 106.8166,
+                timestampMs = startMs,
+                horizontalAccuracyMeters = 8f,
+                isValid = true
+            )
+        )
         repository.switchSegment(id, "PAUSED_AUTO", TransportMode.WALKING, null, startMs + 60_000L)
         repository.insertSample(
             LocationSampleEntity(
@@ -78,11 +87,12 @@ class DatabaseAndExportRobolectricTest {
 
         val details = repository.getJourneyDetails(id)!!
         val routeSamples = details.recordedRouteSamples()
-        assertEquals(1, routeSamples.size)
-        assertEquals(startMs + 240_000L, routeSamples.single().timestampMs)
+        assertEquals(2, routeSamples.size)
+        assertEquals(startMs, routeSamples.first().timestampMs)
+        assertEquals(startMs + 240_000L, routeSamples.last().timestampMs)
 
         val gpx = exportManager.buildGpxString(details)
-        assertEquals(1, Regex("<trkseg>").findAll(gpx).count())
+        assertEquals(2, Regex("<trkseg>").findAll(gpx).count())
         assertFalse(gpx.contains("106.82"))
         assertTrue(gpx.contains("106.83"))
     }
