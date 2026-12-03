@@ -99,6 +99,10 @@ class TrackingCoordinator(
         scope.launch {
             mutex.withLock {
                 if (_state.value.isActive) return@withLock
+                // Do not create a journey that cannot produce a reliable GPS route.
+                if (!locationTracker.hasLocationPermission() || !locationTracker.isLocationEnabled()) {
+                    return@withLock
+                }
                 notificationManager.cancelRecoveryNotification()
                 _interruptedSession.value = null
 
