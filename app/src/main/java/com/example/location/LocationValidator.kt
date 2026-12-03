@@ -120,8 +120,8 @@ class LocationValidator {
             sensorSpeedKmh < mode.movingThresholdKmh &&
                 impliedSpeedKmh < mode.movingThresholdKmh * 1.5
         } else {
-            distanceMeters < accuracyFloor &&
-                impliedSpeedKmh < mode.movingThresholdKmh * 1.5
+            distanceMeters < accuracyFloor ||
+                impliedSpeedKmh < mode.movingThresholdKmh
         }
 
         if (looksStationary) {
