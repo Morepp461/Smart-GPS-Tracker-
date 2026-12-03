@@ -192,6 +192,40 @@ class TrackingEngineUnitTest {
     }
 
     @Test
+    fun `auto pause tick requires three recent stationary samples`() {
+        val controller = AutoPauseController(
+            stationaryDelayMs = 20_000L,
+            requiredStationarySamples = 3,
+            requiredMovingSamplesForResume = 2
+        )
+
+        controller.onSampleEvaluated(JourneyStatus.TRACKING, false, 1_000L, true, true)
+        controller.onSampleEvaluated(JourneyStatus.TRACKING, false, 10_000L, true, true)
+        assertEquals(
+            AutoPauseAction.NONE,
+            controller.onTick(JourneyStatus.TRACKING, 22_000L, true)
+        )
+
+        assertEquals(
+            AutoPauseAction.NONE,
+            controller.onSampleEvaluated(JourneyStatus.TRACKING, false, 18_000L, true, true)
+        )
+        assertEquals(
+            AutoPauseAction.TRIGGER_AUTO_PAUSE,
+            controller.onTick(JourneyStatus.TRACKING, 22_000L, true)
+        )
+
+        controller.reset()
+        controller.onSampleEvaluated(JourneyStatus.TRACKING, false, 1_000L, true, true)
+        controller.onSampleEvaluated(JourneyStatus.TRACKING, false, 10_000L, true, true)
+        controller.onSampleEvaluated(JourneyStatus.TRACKING, false, 18_000L, true, true)
+        assertEquals(
+            AutoPauseAction.NONE,
+            controller.onTick(JourneyStatus.TRACKING, 45_000L, true)
+        )
+    }
+
+    @Test
     fun `journey timer separates total moving stopped and manual paused durations`() {
         var fakeClockMs = 1_000L
         val timer = JourneyTimer { fakeClockMs }
