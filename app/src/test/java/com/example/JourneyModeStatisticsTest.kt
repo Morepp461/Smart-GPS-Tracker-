@@ -17,7 +17,7 @@ class JourneyModeStatisticsTest {
             name = "Mixed commute",
             transportMode = TransportMode.WALKING,
             startTimestampMs = start,
-            endTimestampMs = start + 1_800_000L,
+            endTimestampMs = start + 2_100_000L,
             status = JourneyStatus.COMPLETED,
             totalDistanceMeters = 3_000.0
         )
