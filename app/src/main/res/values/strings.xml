@@ -70,6 +70,8 @@
     <!-- Interrupted Session Recovery -->
     <string name="recovery_title">Interrupted Journey Found</string>
     <string name="recovery_message">An active journey was interrupted (e.g. device restart or system termination). Choose how to proceed:</string>
+    <string name="recovery_requires_location">To recover this journey, grant precise location access and turn on GPS.</string>
+    <string name="open_settings">Open Settings</string>
     <string name="recovery_recover">Recover &amp; Continue</string>
     <string name="recovery_finish">Finish &amp; Save</string>
     <string name="recovery_discard">Discard Session</string>
