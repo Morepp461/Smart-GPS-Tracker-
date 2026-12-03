@@ -1188,3 +1188,36 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 - Added DAO/repository retrieval of completed-journey GPS samples on demand. Aggregate statistics do not subscribe to every live GPS sample insertion.
 - Added tests for per-mode GPS distance, pause exclusion, long GPS gaps, and legacy journeys without segment records.
 - CI for the current pull request is queued and has not yet produced a result. Do not mark this work verified until the current branch SHA passes tests, lint, emulator PDF test, and APK assembly.
+
+
+---
+
+## 15. Continuation checkpoint — 2026-12-04
+
+### Verified against the current PR branch
+
+- PR #1 remains open as a draft; its head is `fix/prd-aligned-hardening`.
+- The current source tree includes Kotlin/Compose screens, local Room persistence, Fused Location Provider, foreground tracking service, TTS, OpenStreetMap tile rendering, history, statistics, comparison, GPX/CSV/PDF/share-image export, and small/large Glance widgets.
+- The current CI run passed the unit/Robolectric test step.
+- The prior CI run failed in the emulator-runner step: the emulator repeatedly reported `adb: device offline`, eventually booted, then Android system services returned broken-pipe errors and the runner exited with code 224. Lint, APK assembly, and wrapper/schema verification were skipped because they were in the same sequential job.
+- This was an emulator infrastructure/boot failure, not evidence that the PDF instrumentation test passed or failed at the assertion level.
+
+### CI reliability change applied
+
+- Split Android CI into independent `verify` and `instrumentation` jobs.
+- The `verify` job now runs unit/Robolectric tests, lint, debug APK assembly, Gradle Wrapper/Room schema checks, and uploads the debug APK independently of emulator availability.
+- The instrumentation job now has its own timeout and emulator setup, explicitly requests software CPU emulation, and uploads instrumentation reports even when the test step fails.
+- The new workflow run must still complete before these checks can be marked DONE.
+
+### Remaining validation
+
+- [ ] Confirm the new CI run completes both jobs.
+- [ ] Review lint output and fix all actionable findings.
+- [ ] Verify the debug APK artifact can be downloaded and installed.
+- [ ] Confirm PDF instrumentation assertions execute and pass on the emulator.
+- [ ] Continue Phase 0–10 implementation and acceptance audit.
+- [ ] Perform physical-device QA for GPS accuracy, screen-off/background tracking, notification actions, TTS, widget refresh, reboot recovery, OEM battery restrictions, and export/share behavior.
+- [ ] Finalize public application identity only after the owner confirms the intended package identity; do not replace the current AI Studio package ID by assumption.
+- [ ] Build a signed release only with valid owner-controlled release signing credentials.
+
+**Current status remains: IMPLEMENTATION IN PROGRESS — AUTOMATED AND DEVICE VALIDATION REQUIRED.**
