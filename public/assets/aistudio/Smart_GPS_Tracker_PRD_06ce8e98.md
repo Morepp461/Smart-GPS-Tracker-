@@ -26,7 +26,7 @@ Aplikasi harus mampu:
 - Menghitung kecepatan perjalanan.
 - Merekam rute GPS.
 - Menampilkan statistik perjalanan.
-- Memberikan notifikasi setiap menit.
+- Memberikan notifikasi tracking dengan interval yang dapat dipilih: 1, 5, 10, 30, atau 60 menit.
 - Membacakan informasi perjalanan menggunakan Text-to-Speech (TTS).
 - Tetap melakukan tracking ketika aplikasi berada di background dan layar HP mati.
 
@@ -220,7 +220,7 @@ Jangan menampilkan nilai kecepatan palsu ketika GPS tidak memiliki data yang cuk
 
 Aplikasi wajib membuat ongoing notification selama tracking aktif.
 
-Notifikasi diperbarui setiap satu menit. Gunakan notifikasi yang sama, bukan membuat notifikasi baru setiap menit.
+Notifikasi diperbarui sesuai interval pilihan pengguna: 1 menit (default), 5 menit, 10 menit, 30 menit, atau 1 jam. Gunakan satu notifikasi ongoing yang sama, bukan membuat notifikasi baru pada setiap pembaruan. Perubahan status tracking tetap memperbarui notifikasi secara langsung.
 
 Informasi:
 - Total durasi.
@@ -703,7 +703,7 @@ Seluruh fitur berikut masuk rilis pertama:
 - Auto Pause / Auto Resume.
 - Live Map.
 - Live Dashboard.
-- Notification setiap menit.
+- Notification dengan pilihan interval 1, 5, 10, 30, dan 60 menit.
 - TTS setiap menit.
 - Journey Statistics.
 - Speed Graph.
@@ -749,7 +749,7 @@ Aplikasi dinyatakan memenuhi persyaratan apabila:
 4. GPS filtering mencegah lonjakan jarak yang tidak masuk akal.
 5. Stopwatch tetap berjalan di background.
 6. Tracking tetap berlangsung saat layar mati selama Android mengizinkan service berjalan.
-7. Notifikasi diperbarui setiap menit.
+7. Notifikasi diperbarui sesuai interval pilihan (1, 5, 10, 30, atau 60 menit) menggunakan satu notifikasi ongoing.
 8. Notification actions berfungsi.
 9. TTS berfungsi dalam bahasa Indonesia dan Inggris jika voice tersedia.
 10. TTS dapat dimatikan tanpa mematikan notifikasi visual.
@@ -805,5 +805,18 @@ Smart GPS Tracker dinyatakan selesai apabila:
 - Tidak ada data lokasi yang dikirim ke server.
 - Tidak ada fitur inti yang hanya berupa UI tanpa implementasi.
 - APK release berhasil dibangun dan diuji.
+
+
+# 28. APPROVED REQUIREMENT CHANGE — CONFIGURABLE NOTIFICATION CADENCE
+
+Perubahan ini disetujui oleh pemilik produk setelah PRD awal dibuat dan menjadi bagian dari source of truth repository.
+
+- Pilihan interval notifikasi ongoing: setiap 1 menit, 5 menit, 10 menit, 30 menit, atau 1 jam.
+- Default: setiap 1 menit agar tetap kompatibel dengan perilaku PRD awal dan instalasi yang sudah ada.
+- Preferensi disimpan secara lokal menggunakan DataStore.
+- Aplikasi memperbarui satu notifikasi ongoing yang sama; jangan membuat notifikasi baru pada setiap interval.
+- Perubahan status seperti pause, resume, stop, dan perubahan status GPS tetap memperbarui notifikasi secara langsung tanpa menunggu interval berikutnya.
+- Interval ini hanya mengatur pembaruan notifikasi visual. TTS tetap membacakan informasi setiap satu menit sesuai Section 9.
+- Pengaturan interval harus tetap berlaku saat aplikasi berada di background dan layar perangkat mati selama Android mengizinkan foreground service berjalan.
 
 END OF PRD
