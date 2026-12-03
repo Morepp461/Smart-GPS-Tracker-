@@ -125,14 +125,22 @@ fun StatisticsScreen(
                 ) {
                     MetricStatTile(
                         label = stringResource(R.string.metric_avg_speed_moving),
-                        value = Formatters.formatSpeedKmh(stats.averageSpeedMovingKmh),
-                        unit = unitKmh,
+                        value = Formatters.formatSpeedKmh(
+                            stats.averageSpeedMovingKmh.takeIf {
+                                stats.totalDistanceMeters > 0.0 && stats.totalMovingTimeMs > 1_000L
+                            },
+                            stringResource(R.string.unavailable)
+                        ),
+                        unit = if (stats.totalDistanceMeters > 0.0 && stats.totalMovingTimeMs > 1_000L) unitKmh else null,
                         modifier = Modifier.weight(1f)
                     )
                     MetricStatTile(
                         label = stringResource(R.string.metric_max_speed),
-                        value = Formatters.formatSpeedKmh(stats.fastestMaxSpeedKmh),
-                        unit = unitKmh,
+                        value = Formatters.formatSpeedKmh(
+                            stats.fastestMaxSpeedKmh.takeIf { it > 0.0 },
+                            stringResource(R.string.unavailable)
+                        ),
+                        unit = if (stats.fastestMaxSpeedKmh > 0.0) unitKmh else null,
                         modifier = Modifier.weight(1f)
                     )
                 }
