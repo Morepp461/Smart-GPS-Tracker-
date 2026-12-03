@@ -1041,14 +1041,14 @@ Status: [x] terverifikasi otomatis / [~] sudah diimplementasikan tetapi belum lo
 - [~] Local-only backup policy dikonfigurasi dengan backup dinonaktifkan; perlu verifikasi pada perangkat.
 - [~] History, notes, rename, delete, compare tersedia; perlu regression QA.
 - [~] Statistics, graph, elevation, calories estimate tersedia; perlu regression QA.
-- [~] GPX, CSV, PDF, Share Image tersedia; PDF instrumentation test masih menunggu CI emulator.
+- [~] GPX, CSV, PDF multi-page, Share Image tersedia; PDF instrumentation lulus di Android emulator, physical-device export QA tetap pending.
 - [~] Small dan Large widget tersedia; perlu uji launcher perangkat.
 - [~] Light, Dark, System tersedia; perlu visual QA.
-- [~] Indonesian dan English resource keys seimbang (180 string key per locale); perlu proofreading UI.
+- [~] Indonesian dan English resource keys seimbang (188 string key per locale); perlu proofreading UI.
 - [~] Journey GPS samples, route, dan notes tidak diunggah. Permintaan tile OpenStreetMap tetap mengirim koordinat tile dan metadata jaringan yang dapat mengungkap perkiraan area peta.
-- [ ] Build reproducible dari clean clone pada commit final.
-- [ ] CI build/test lulus pada commit final.
-- [ ] Release APK dapat diinstal.
+- [x] Build reproducible dari clean checkout pada commit `78b251b1e7dc1613668cfc6d3a05ad75c1e3e09a` melalui GitHub Actions.
+- [x] CI build/test lulus pada commit final: 35 unit/Robolectric tests + 3 Android instrumentation tests, 0 failures; lint dan debug APK assembly lulus.
+- [~] Debug APK berhasil dibangun dan diarsipkan; instalasi serta verifikasi pada perangkat fisik belum dilakukan. Signed release APK menunggu package identity dan credentials owner.
 - [ ] Signing dan package identity final disetujui owner.
 - [ ] Device QA report tersedia.
 - [x] README dan known limitations diperbarui.
@@ -1247,11 +1247,12 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 
 ## Verification
 - Branch aktif: `fix/smart-gps-final-ci`; pull request aktif: #3. PR #1 dan #2 ditutup sebagai percobaan CI sebelumnya.
-- Commit sebelumnya telah melewati 31 unit/Robolectric tests, lint, dan assembleDebug. Lint menghasilkan 78 warning non-blocking, terutama KTX style suggestions dan rekomendasi versi dependency/toolchain.
-- Dua TTS policy tests baru dan MainActivity Compose startup smoke test sudah ditambahkan; hasilnya menunggu CI final.
-- PDF instrumentation sebelumnya tidak dapat boot karena hosted runner tidak menyediakan KVM. Workflow sekarang menggunakan emulator API 30 x86 dengan TCG software emulation dan timeout lebih panjang.
-- CI final untuk commit terbaru masih harus dinyatakan lulus sebelum checklist build/test ditandai selesai. Jika event otomatis tidak membuat run baru, jalankan workflow `Android CI` secara manual dari GitHub Actions pada branch `fix/smart-gps-final-ci`.
-- APK yang dihasilkan sebelum perubahan TTS/service dan smoke test bukan artefak final; gunakan artefak dari CI final.
+- Latest commit `78b251b1e7dc1613668cfc6d3a05ad75c1e3e09a` passed 35 unit/Robolectric tests with 0 failures, Android lint, debug APK assembly, Gradle Wrapper verification, and Room schema verification.
+- Lint menghasilkan 78 warning non-blocking, terutama KTX style suggestions dan rekomendasi versi dependency/toolchain; tidak ada lint error yang menggagalkan build.
+- Tiga Android instrumentation tests lulus pada emulator API 35 dengan 0 failures: application context, MainActivity startup, dan PDF multi-page export (`writesMultiPagePdfForLongJourneyNotes`).
+- GitHub Actions run `47223257119` berstatus `success` untuk kedua job: Unit tests/lint/debug APK dan PDF export instrumentation.
+- Debug APK final berasal dari workflow run yang sama dan tersedia sebagai artifact `smart-gps-tracker-debug`.
+- Automated CI selesai. Physical-device QA, public applicationId approval, dan release signing credentials tetap menjadi acceptance gate.
 
 ## Remaining acceptance gates
 1. CI final: unit/Robolectric, lint, assembleDebug, dan PDF instrumentation pada emulator TCG.
@@ -1284,7 +1285,32 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 - CI on the latest commit must pass unit/Robolectric tests, lint, debug APK assembly, Room/Gradle verification, and PDF instrumentation before this refinement is marked verified.
 
 ## Remaining acceptance gates
-- [ ] Latest CI run passes all jobs, including PDF instrumentation.
+- [x] Latest CI run `47223257119` passes all jobs, including PDF instrumentation.
 - [ ] Install and inspect the latest debug APK on a physical Android device for glass appearance, settings persistence, notification cadence, and background behavior.
 - [ ] Physical-device QA from the prior checkpoint remains required.
 - [ ] Release package identity and owner-controlled signing credentials remain to be finalized.
+
+
+---
+
+# 18. Final automated verification — 2026-12-04
+
+- **Branch:** `fix/smart-gps-final-ci`
+- **PR:** https://github.com/Morepp461/Smart-GPS-Tracker-/pull/3
+- **Verified commit:** `78b251b1e7dc1613668cfc6d3a05ad75c1e3e09a`
+- **GitHub Actions run:** `47223257119` — both jobs succeeded.
+- **Unit/Robolectric:** 35 tests, 0 failures, 0 skipped.
+- **Android instrumentation:** 3 tests, 0 failures, 0 skipped. PDF multi-page export assertion passed.
+- **Lint:** 78 warnings, 0 build-blocking lint errors.
+- **Debug APK:** assembled and uploaded as `smart-gps-tracker-debug`.
+- **Resource parity:** 188 string keys in English and 188 in Indonesian.
+- **Notification settings:** five persistent options (1, 5, 10, 30, 60 minutes); immediate state-transition updates remain independent of periodic interval; TTS remains one-minute cadence.
+- **Liquid Glass:** shared cards enhanced with translucent layered surfaces, specular highlights, borders and elevation; ambient gradient and glass bottom navigation added.
+
+## Remaining owner/device acceptance
+1. Install APK on the target Android phone and verify visual Liquid Glass appearance.
+2. Test each notification interval during a real journey, including background/screen-off operation and immediate pause/resume updates.
+3. Verify GPS accuracy, Auto Pause/Resume, TTS, widgets, recovery, battery restrictions, and export/share on physical hardware.
+4. Owner approves final `applicationId` and supplies release signing credentials before signed production release.
+
+**Do not mark production-ready or merge to `main` until the physical-device QA and owner-controlled release identity/signing gates are complete.**
