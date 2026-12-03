@@ -195,7 +195,9 @@ fun StatisticsScreen(
                 )
 
                 val recentChronological = remember(journeys) {
-                    journeys.take(15).reversed()
+                    journeys.take(15).reversed().filter {
+                        it.totalDistanceMeters > 0.0 && it.movingTimeMs > 1_000L
+                    }
                 }
                 LineMetricChart(
                     title = stringResource(R.string.speed_graph),
