@@ -53,7 +53,21 @@ class TrackingService : Service() {
             return START_NOT_STICKY
         }
 
-        when (intent?.action) {
+        val action = intent?.action
+        val sessionActive = app.trackingCoordinator.state.value.isActive
+        if (
+            sessionActive &&
+            (action == ACTION_PAUSE ||
+                action == ACTION_RESUME ||
+                action == ACTION_STOP ||
+                action == ACTION_REFRESH_GPS_PROFILE)
+        ) {
+            // A notification action may be the first command delivered after
+            // Android recreates the service. Re-establish foreground status first.
+            promoteToForeground()
+        }
+
+        when (action) {
             ACTION_START -> {
                 promoteToForeground()
                 startLocationAndTimer()
