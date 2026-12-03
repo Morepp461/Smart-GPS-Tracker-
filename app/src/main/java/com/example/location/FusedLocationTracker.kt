@@ -16,6 +16,33 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 
+data class LocationSamplingConfig(
+    val intervalMs: Long,
+    val minIntervalMs: Long,
+    val maxUpdateDelayMs: Long
+)
+
+/**
+ * Adaptive sampling: use a lower request rate while stationary and increase
+ * responsiveness while movement is detected. The user-selected GPS profile
+ * remains the upper-level accuracy/power preference.
+ */
+object LocationSamplingPolicy {
+    fun config(profile: GpsProfile, isMoving: Boolean): LocationSamplingConfig =
+        when (profile) {
+            GpsProfile.BALANCED -> if (isMoving) {
+                LocationSamplingConfig(intervalMs = 4_000L, minIntervalMs = 2_000L, maxUpdateDelayMs = 4_000L)
+            } else {
+                LocationSamplingConfig(intervalMs = 8_000L, minIntervalMs = 4_000L, maxUpdateDelayMs = 16_000L)
+            }
+            GpsProfile.HIGH_ACCURACY -> if (isMoving) {
+                LocationSamplingConfig(intervalMs = 2_000L, minIntervalMs = 1_000L, maxUpdateDelayMs = 2_000L)
+            } else {
+                LocationSamplingConfig(intervalMs = 5_000L, minIntervalMs = 2_500L, maxUpdateDelayMs = 10_000L)
+            }
+        }
+}
+
 class FusedLocationTracker(private val context: Context) {
 
     private val fusedClient: FusedLocationProviderClient =
@@ -25,6 +52,9 @@ class FusedLocationTracker(private val context: Context) {
 
     private var activeCallback: LocationCallback? = null
     private var currentProfile: GpsProfile = GpsProfile.BALANCED
+    private var isMoving: Boolean = false
+    private var onFixListener: ((RawGpsFix) -> Unit)? = null
+    private var onProviderStateChangedListener: ((Boolean) -> Unit)? = null
 
     /** Precise location is required for route and distance tracking. */
     fun hasLocationPermission(): Boolean =
@@ -48,57 +78,16 @@ class FusedLocationTracker(private val context: Context) {
         }.getOrDefault(false)
     }
 
-    @SuppressLint("MissingPermission")
     fun startUpdates(
         profile: GpsProfile,
         onFix: (RawGpsFix) -> Unit,
         onProviderStateChanged: (Boolean) -> Unit
     ) {
-        if (!hasLocationPermission()) return
-        stopUpdates()
         currentProfile = profile
-
-        val intervalMs = when (profile) {
-            GpsProfile.HIGH_ACCURACY -> 2_000L
-            GpsProfile.BALANCED -> 4_000L
-        }
-        val minIntervalMs = when (profile) {
-            GpsProfile.HIGH_ACCURACY -> 1_000L
-            GpsProfile.BALANCED -> 2_000L
-        }
-        val priority = when (profile) {
-            GpsProfile.HIGH_ACCURACY -> Priority.PRIORITY_HIGH_ACCURACY
-            GpsProfile.BALANCED -> Priority.PRIORITY_BALANCED_POWER_ACCURACY
-        }
-
-        val request = LocationRequest.Builder(priority, intervalMs)
-            .setMinUpdateIntervalMillis(minIntervalMs)
-            .setWaitForAccurateLocation(false)
-            .build()
-
-        val callback = object : LocationCallback() {
-            override fun onLocationResult(result: LocationResult) {
-                for (loc in result.locations) {
-                    onFix(loc.toRawGpsFix())
-                }
-            }
-        }
-        activeCallback = callback
-        try {
-            fusedClient.requestLocationUpdates(request, callback, Looper.getMainLooper())
-                .addOnFailureListener {
-                    if (activeCallback === callback) {
-                        activeCallback = null
-                    }
-                }
-        } catch (_: SecurityException) {
-            // Permission may be revoked between the coordinator preflight and provider request.
-            activeCallback = null
-        }
-
-        // Fused Location Provider is the sole sample source. A second direct GPS
-        // listener would risk duplicate samples and double-counted distance.
-
+        isMoving = false
+        onFixListener = onFix
+        onProviderStateChangedListener = onProviderStateChanged
+        requestUpdates()
     }
 
     fun updateProfile(
@@ -106,17 +95,74 @@ class FusedLocationTracker(private val context: Context) {
         onFix: (RawGpsFix) -> Unit,
         onProviderStateChanged: (Boolean) -> Unit
     ) {
-        if (currentProfile != profile && activeCallback != null) {
-            startUpdates(profile, onFix, onProviderStateChanged)
+        val shouldRestart = currentProfile != profile || activeCallback == null
+        currentProfile = profile
+        onFixListener = onFix
+        onProviderStateChangedListener = onProviderStateChanged
+        if (shouldRestart) requestUpdates()
+    }
+
+    /** Called by the tracking coordinator only when movement classification changes. */
+    fun setMovingState(moving: Boolean) {
+        if (isMoving == moving) return
+        isMoving = moving
+        if (activeCallback != null) requestUpdates()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun requestUpdates() {
+        if (!hasLocationPermission()) {
+            removeActiveCallback()
+            onProviderStateChangedListener?.invoke(isLocationEnabled())
+            return
+        }
+        val listener = onFixListener ?: return
+        removeActiveCallback()
+
+        val config = LocationSamplingPolicy.config(currentProfile, isMoving)
+        val priority = when (currentProfile) {
+            GpsProfile.HIGH_ACCURACY -> Priority.PRIORITY_HIGH_ACCURACY
+            GpsProfile.BALANCED -> Priority.PRIORITY_BALANCED_POWER_ACCURACY
+        }
+        val request = LocationRequest.Builder(priority, config.intervalMs)
+            .setMinUpdateIntervalMillis(config.minIntervalMs)
+            .setMaxUpdateDelayMillis(config.maxUpdateDelayMs)
+            .setWaitForAccurateLocation(false)
+            .build()
+
+        val callback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                for (loc in result.locations) {
+                    listener(loc.toRawGpsFix())
+                }
+            }
+        }
+        activeCallback = callback
+        onProviderStateChangedListener?.invoke(isLocationEnabled())
+        try {
+            fusedClient.requestLocationUpdates(request, callback, Looper.getMainLooper())
+                .addOnFailureListener {
+                    if (activeCallback === callback) activeCallback = null
+                    onProviderStateChangedListener?.invoke(isLocationEnabled())
+                }
+        } catch (_: SecurityException) {
+            activeCallback = null
+            onProviderStateChangedListener?.invoke(isLocationEnabled())
         }
     }
 
     fun stopUpdates() {
-        activeCallback?.let { cb ->
-            runCatching { fusedClient.removeLocationUpdates(cb) }
+        removeActiveCallback()
+        onFixListener = null
+        onProviderStateChangedListener = null
+        isMoving = false
+    }
+
+    private fun removeActiveCallback() {
+        activeCallback?.let { callback ->
+            runCatching { fusedClient.removeLocationUpdates(callback) }
         }
         activeCallback = null
-
     }
 
     private fun Location.toRawGpsFix(): RawGpsFix = RawGpsFix(
