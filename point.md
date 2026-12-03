@@ -1141,7 +1141,7 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 
 # 13. Execution checkpoint — 2026-12-03
 
-**Active work branch:** `fix/prd-aligned-hardening`  
+**Active work branch:** `fix/smart-gps-final-ci`  
 **Product source of truth:** `public/assets/aistudio/Smart_GPS_Tracker_PRD_06ce8e98.md`  
 **Backlog:** this `point.md`
 
@@ -1198,7 +1198,7 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 
 ### Verified against the current PR branch
 
-- PR #1 remains open as a draft; its head is `fix/prd-aligned-hardening`.
+- PR #1 remains open as a draft; its head is `fix/smart-gps-final-ci`.
 - The current source tree includes Kotlin/Compose screens, local Room persistence, Fused Location Provider, foreground tracking service, TTS, OpenStreetMap tile rendering, history, statistics, comparison, GPX/CSV/PDF/share-image export, and small/large Glance widgets.
 - The current CI run passed the unit/Robolectric test step.
 - The prior CI run failed in the emulator-runner step: the emulator repeatedly reported `adb: device offline`, eventually booted, then Android system services returned broken-pipe errors and the runner exited with code 224. Lint, APK assembly, and wrapper/schema verification were skipped because they were in the same sequential job.
@@ -1234,7 +1234,7 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 - File PRD di repo sudah dibandingkan dengan upload sumber proyek `Smart_GPS_Tracker_PRD.md`; isinya identik. PRD tidak diubah.
 - `point.md` adalah backlog dan acceptance tracker. Status checklist di Section 8 memakai [x] untuk terverifikasi, [~] untuk sudah diimplementasikan tetapi belum lolos device QA, dan [ ] untuk belum selesai.
 
-## Implementasi terbaru pada branch `fix/prd-aligned-hardening`
+## Implementasi terbaru pada branch `fix/smart-gps-final-ci`
 - Auto Pause memakai minimal tiga sampel stationary yang masih segar; stale GPS sample tidak dapat memicu pause. Auto-pause checkpoint disimpan setelah timer snapshot diperbarui.
 - Notification permission banner tetap tersedia saat tracking aktif jika izin/channel dimatikan. Recovery action dinonaktifkan sampai precise location dan GPS siap.
 - Notification action pause/resume/stop/profile-refresh memastikan tracking service kembali berada di foreground sebelum diproses.
@@ -1246,10 +1246,11 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 - README menjelaskan schema Room version 1, backup policy, TTS audio behavior, icon resources, dan signing alias.
 
 ## Verification
+- Branch aktif: `fix/smart-gps-final-ci`; pull request aktif: #3. PR #1 dan #2 ditutup sebagai percobaan CI sebelumnya.
 - Commit sebelumnya telah melewati 31 unit/Robolectric tests, lint, dan assembleDebug. Lint menghasilkan 78 warning non-blocking, terutama KTX style suggestions dan rekomendasi versi dependency/toolchain.
 - Dua TTS policy tests baru dan MainActivity Compose startup smoke test sudah ditambahkan; hasilnya menunggu CI final.
 - PDF instrumentation sebelumnya tidak dapat boot karena hosted runner tidak menyediakan KVM. Workflow sekarang menggunakan emulator API 30 x86 dengan TCG software emulation dan timeout lebih panjang.
-- CI final untuk commit terbaru masih harus dinyatakan lulus sebelum checklist build/test ditandai selesai.
+- CI final untuk commit terbaru masih harus dinyatakan lulus sebelum checklist build/test ditandai selesai. Jika event otomatis tidak membuat run baru, jalankan workflow `Android CI` secara manual dari GitHub Actions pada branch `fix/smart-gps-final-ci`.
 - APK yang dihasilkan sebelum perubahan TTS/service dan smoke test bukan artefak final; gunakan artefak dari CI final.
 
 ## Remaining acceptance gates
