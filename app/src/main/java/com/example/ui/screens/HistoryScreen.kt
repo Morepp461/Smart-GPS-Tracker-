@@ -290,7 +290,11 @@ fun HistoryScreen(
                                 )
                                 HistoryMetricMini(
                                     label = stringResource(R.string.metric_avg_speed),
-                                    value = "${Formatters.formatSpeedKmh(journey.averageSpeedMovingKmh)} ${stringResource(R.string.unit_kmh)}"
+                                    value = journey.averageSpeedMovingKmh.takeIf {
+                                        journey.totalDistanceMeters > 0.0 && journey.movingTimeMs > 1_000L
+                                    }?.let {
+                                        "${Formatters.formatSpeedKmh(it)} ${stringResource(R.string.unit_kmh)}"
+                                    } ?: stringResource(R.string.unavailable)
                                 )
                             }
                         }
