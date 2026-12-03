@@ -90,6 +90,7 @@ class TrackingCoordinator(
             journey = refreshed,
             validSamplesCount = validSamples.size
         )
+        WidgetUpdater.refreshWidgets(appContext, ActiveTrackingState())
     }
 
     fun startNewJourney(
@@ -266,7 +267,29 @@ class TrackingCoordinator(
                     isLocationEnabled = locationTracker.isLocationEnabled(),
                     hasLocationPermission = locationTracker.hasLocationPermission()
                 )
-                startForegroundTrackingService()
+                WidgetUpdater.refreshWidgets(appContext, _state.value)
+                try {
+                    startForegroundTrackingService()
+                } catch (_: Exception) {
+                    val failedAt = System.currentTimeMillis()
+                    locationTracker.stopUpdates()
+                    stopForegroundTrackingService()
+                    timer.stop()
+                    repository.closeOpenSegments(journey.id, failedAt)
+                    repository.updateJourney(journey.copy(status = JourneyStatus.INTERRUPTED))
+                    settingsRepository.setActiveJourneyId(null)
+                    _state.value = ActiveTrackingState(
+                        isLocationEnabled = locationTracker.isLocationEnabled(),
+                        hasLocationPermission = locationTracker.hasLocationPermission(),
+                        errorMessageResId = R.string.tracking_start_failed
+                    )
+                    _interruptedSession.value = InterruptedSessionInfo(
+                        journey = journey.copy(status = JourneyStatus.INTERRUPTED),
+                        validSamplesCount = validSamples.size
+                    )
+                    notificationManager.showRecoveryNotification(currentPreferences.language)
+                    WidgetUpdater.refreshWidgets(appContext, _state.value)
+                }
             }
         }
     }
@@ -292,6 +315,7 @@ class TrackingCoordinator(
                     )
                 )
                 settingsRepository.setActiveJourneyId(null)
+                WidgetUpdater.refreshWidgets(appContext, ActiveTrackingState())
             }
         }
     }
@@ -304,6 +328,7 @@ class TrackingCoordinator(
                 _interruptedSession.value = null
                 repository.deleteJourney(info.journey.id)
                 settingsRepository.setActiveJourneyId(null)
+                WidgetUpdater.refreshWidgets(appContext, ActiveTrackingState())
             }
         }
     }
