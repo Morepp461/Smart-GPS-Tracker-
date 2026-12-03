@@ -41,9 +41,10 @@ class FusedLocationTracker(private val context: Context) {
 
     fun isLocationEnabled(): Boolean {
         val manager = locationManager ?: return false
+        // GPS is mandatory for journey recording. Network-only location is not a
+        // substitute for a reliable GPS route and must not silently enable Start.
         return runCatching {
-            manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
-                manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+            manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
         }.getOrDefault(false)
     }
 
