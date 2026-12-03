@@ -148,7 +148,7 @@ class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListe
         totalDurationMs: Long,
         distanceMeters: Double,
         currentSpeedKmh: Double?,
-        averageSpeedKmh: Double
+        averageSpeedKmh: Double?
     ): String {
         val isIndo = preferences.ttsLanguage == TtsLanguage.INDONESIAN
         val parts = mutableListOf<String>()
