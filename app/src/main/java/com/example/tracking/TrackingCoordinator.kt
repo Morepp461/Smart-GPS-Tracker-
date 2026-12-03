@@ -544,24 +544,10 @@ class TrackingCoordinator(
                 return@withLock
             }
 
-            val validation = locationValidator.validate(
+            var validation = locationValidator.validate(
                 fix = fix,
                 mode = cur.currentMode,
                 profile = currentPreferences.gpsProfile
-            )
-
-            val sampleEntity = LocationSampleEntity(
-                journeyId = journeyId,
-                latitude = fix.latitude,
-                longitude = fix.longitude,
-                timestampMs = fix.timestampMs,
-                horizontalAccuracyMeters = fix.horizontalAccuracyMeters,
-                altitudeMeters = fix.altitudeMeters,
-                verticalAccuracyMeters = fix.verticalAccuracyMeters,
-                speedMps = validation.validatedSpeedKmh?.div(3.6)?.toFloat() ?: fix.speedMps,
-                bearingDeg = fix.bearingDeg,
-                isValid = validation.isValid,
-                rejectionReason = validation.rejectionReason?.name
             )
             val stationaryEvidence = validation.isValid ||
                 validation.rejectionReason == ValidationRejectionReason.STATIONARY_NOISE_DRIFT
@@ -580,18 +566,39 @@ class TrackingCoordinator(
                 AutoPauseAction.NONE
             }
 
+            val sampleEntity = LocationSampleEntity(
+                journeyId = journeyId,
+                latitude = fix.latitude,
+                longitude = fix.longitude,
+                timestampMs = fix.timestampMs,
+                horizontalAccuracyMeters = fix.horizontalAccuracyMeters,
+                altitudeMeters = fix.altitudeMeters,
+                verticalAccuracyMeters = fix.verticalAccuracyMeters,
+                speedMps = validation.validatedSpeedKmh?.div(3.6)?.toFloat() ?: fix.speedMps,
+                bearingDeg = fix.bearingDeg,
+                isValid = validation.isValid,
+                rejectionReason = validation.rejectionReason?.name
+            )
+
             var updatedStatus = cur.status
             when (autoAction) {
                 AutoPauseAction.TRIGGER_AUTO_PAUSE -> {
                     timer.pauseAuto()
                     updatedStatus = JourneyStatus.PAUSED_AUTO
                     repository.switchSegment(journeyId, "PAUSED_AUTO", cur.currentMode, cur.customModeName, fix.timestampMs)
+                    // The next fix must not measure distance accumulated while auto-paused.
+                    locationValidator.reset()
+                    breakNextRouteSegment = true
                 }
                 AutoPauseAction.TRIGGER_AUTO_RESUME -> {
                     timer.resume()
-                    breakNextRouteSegment = true
                     updatedStatus = JourneyStatus.TRACKING
                     repository.switchSegment(journeyId, "ACTIVE", cur.currentMode, cur.customModeName, fix.timestampMs)
+                    // Re-anchor on the resume fix and discard the distance across the paused interval.
+                    locationValidator.reset()
+                    locationValidator.validate(fix, cur.currentMode, currentPreferences.gpsProfile)
+                    validation = validation.copy(distanceAddedMeters = 0.0)
+                    breakNextRouteSegment = true
                 }
                 AutoPauseAction.NONE -> Unit
             }
@@ -761,6 +768,7 @@ class TrackingCoordinator(
                 if (tickAuto == AutoPauseAction.TRIGGER_AUTO_PAUSE) {
                     timer.pauseAuto()
                     locationTracker.setMovingState(false)
+                    locationValidator.reset()
                     breakNextRouteSegment = true
                     cur.journeyId?.let { id ->
                         repository.switchSegment(id, "PAUSED_AUTO", cur.currentMode, cur.customModeName, nowMs)
