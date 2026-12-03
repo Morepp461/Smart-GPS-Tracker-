@@ -39,6 +39,24 @@ class TrackingEngineUnitTest {
     }
 
     @Test
+    fun `location validator treats long GPS outage as a gap and does not infer distance`() {
+        val validator = LocationValidator()
+        val first = RawGpsFix(-6.200000, 106.816600, 10_000L, 8f)
+        assertTrue(validator.validate(first, TransportMode.CAR, GpsProfile.BALANCED).isValid)
+
+        val afterGap = RawGpsFix(-6.205000, 106.816600, 70_001L, 8f)
+        val gapResult = validator.validate(afterGap, TransportMode.CAR, GpsProfile.BALANCED)
+
+        assertTrue(gapResult.isValid)
+        assertEquals(0.0, gapResult.distanceAddedMeters, 0.001)
+
+        val next = RawGpsFix(-6.205100, 106.816600, 75_001L, 8f)
+        val resumed = validator.validate(next, TransportMode.CAR, GpsProfile.BALANCED)
+        assertTrue(resumed.isValid)
+        assertTrue(resumed.distanceAddedMeters > 0.0)
+    }
+
+    @Test
     fun `location validator reset reanchors after a paused interval without adding paused distance`() {
         val validator = LocationValidator()
         val beforePause = RawGpsFix(-6.200000, 106.816600, 10_000L, 8f)
