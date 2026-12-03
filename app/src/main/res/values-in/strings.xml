@@ -42,7 +42,6 @@
     <string name="permission_notification_rationale">Izin notifikasi memungkinkan aplikasi menampilkan stopwatch, jarak, serta tombol Jeda/Hentikan saat tracking berjalan di background.</string>
     <string name="grant_permission">Berikan Izin</string>
     <string name="not_now">Nanti Saja</string>
-    <string name="open_app_settings">Pengaturan Aplikasi</string>
 
     <!-- Home & Active Tracking -->
     <string name="ready_to_track">Siap Merekam</string>
@@ -65,7 +64,6 @@
     <string name="confirm_stop_message">Apakah Anda ingin mengakhiri dan menyimpan perjalanan ini ke riwayat lokal?</string>
     <string name="confirm_finish">Akhiri &amp; Simpan</string>
     <string name="cancel">Batal</string>
-    <string name="discard">Buang</string>
 
     <!-- Interrupted Session Recovery -->
     <string name="recovery_title">Sesi Perjalanan Terputus</string>
@@ -87,7 +85,6 @@
     <string name="metric_avg_speed_moving">Rata-rata (Bergerak)</string>
     <string name="metric_avg_speed_total">Rata-rata (Total)</string>
     <string name="metric_max_speed">Kecepatan Maksimum</string>
-    <string name="metric_elevation">Elevasi</string>
     <string name="metric_elevation_gain">Kenaikan Elevasi</string>
     <string name="metric_calories">Perkiraan Kalori</string>
     <string name="calories_disclaimer">Perkiraan memakai nilai aktivitas standar dan asumsi berat 70 kg. Kalori sebenarnya berbeda pada tiap orang; waktu bergerak dialokasikan ke segmen transportasi aktif berdasarkan durasi segmen. Ini bukan pengukuran medis.</string>
@@ -102,7 +99,6 @@
     <string name="unavailable">Tidak Tersedia</string>
 
     <!-- Map -->
-    <string name="live_map">Peta Langsung</string>
     <string name="route_map">Peta Rute</string>
     <string name="map_offline_notice">Peta offline: perekaman GPS tetap berjalan. Ketuk untuk mencoba memuat tile peta lagi.</string>
     <string name="map_start_marker">Mulai</string>
