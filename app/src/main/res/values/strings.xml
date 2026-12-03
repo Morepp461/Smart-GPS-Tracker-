@@ -202,6 +202,7 @@
     <string name="segment_paused_manual">Manual pause</string>
     <string name="segment_paused_auto">Auto pause</string>
     <string name="transport_segments">Transport segments</string>
+    <string name="time_categories_note">Stopped Time includes Auto Pause; Manual Paused Time is counted separately.</string>
     <string name="battery_optimization_title">Battery Saver &amp; OEM Background Limits</string>
     <string name="battery_optimization_desc">Some devices (such as Infinix/XOS or aggressive battery savers) may pause background tracking. Exclude this app from battery restrictions for reliable long trips. Tracking cannot continue if the phone shuts down, is force-stopped, or revokes permissions.</string>
     <string name="open_battery_settings">Battery Settings</string>
