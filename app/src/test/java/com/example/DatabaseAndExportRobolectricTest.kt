@@ -120,5 +120,9 @@ class DatabaseAndExportRobolectricTest {
         assertEquals(1080, bitmap.width)
         assertEquals(1350, bitmap.height)
         bitmap.recycle()
+
+        // Deleting a journey must cascade to its samples and mode segments.
+        repository.deleteAllData()
+        assertEquals(null, repository.getJourneyDetails(id))
     }
 }
