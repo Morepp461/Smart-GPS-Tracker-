@@ -116,13 +116,7 @@ fun HomeTrackingScreen(
             context,
             Manifest.permission.ACCESS_FINE_LOCATION
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        val runtimeNotificationsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        hasNotificationPermission = runtimeNotificationsAllowed &&
-            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        hasNotificationPermission = areTrackingNotificationsEnabled(context)
     }
 
     val fgLocationLauncher = rememberLauncherForActivityResult(
@@ -133,9 +127,8 @@ fun HomeTrackingScreen(
 
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasNotificationPermission = granted &&
-            NotificationManagerCompat.from(context).areNotificationsEnabled()
+    ) {
+        hasNotificationPermission = areTrackingNotificationsEnabled(context)
     }
 
     var selectedMode by rememberSaveable { mutableStateOf(TransportMode.WALKING) }
@@ -228,13 +221,7 @@ fun HomeTrackingScreen(
                             ) {
                                 notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                             } else {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                            data = Uri.fromParts("package", context.packageName, null)
-                                        }
-                                    )
-                                }
+                                openNotificationSettings(context)
                             }
                         },
                         onDismiss = { dismissedNotifBanner = true },
@@ -379,6 +366,28 @@ fun HomeTrackingScreen(
                     }
 
                     GpsStatusBadge(status = trackingState.gpsStatus)
+                }
+
+                if (!hasNotificationPermission) {
+                    PermissionBannerCard(
+                        icon = Icons.Filled.Notifications,
+                        title = stringResource(R.string.permission_notification_title),
+                        body = stringResource(R.string.permission_notification_rationale),
+                        actionLabel = stringResource(R.string.grant_permission),
+                        onAction = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                openNotificationSettings(context)
+                            }
+                        },
+                        testTag = "active_notification_permission_button"
+                    )
                 }
 
                 // Error / GPS warning banner when applicable
@@ -732,6 +741,18 @@ private fun PermissionBannerCard(
             }
         }
     }
+}
+
+private fun openNotificationSettings(context: android.content.Context) {
+    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    } else {
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", context.packageName, null)
+        }
+    }
+    runCatching { context.startActivity(intent) }
 }
 
 private fun areTrackingNotificationsEnabled(context: android.content.Context): Boolean {
