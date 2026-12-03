@@ -57,6 +57,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.example.ui.components.LiquidGlassNavigationBar
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeTrackingScreen
 import com.example.ui.screens.JourneyComparisonScreen
@@ -149,7 +150,7 @@ fun SmartGpsTrackerRoot(
                     contentWindowInsets = WindowInsets.safeDrawing,
                     bottomBar = {
                         if (isTopLevel && !useNavRail) {
-                            NavigationBar {
+                            LiquidGlassNavigationBar {
                                 NavigationBarItem(
                                     selected = currentDestination?.hasRoute<HomeRoute>() == true,
                                     onClick = { navigateTopLevel(HomeRoute) },
