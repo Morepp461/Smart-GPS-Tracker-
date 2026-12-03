@@ -96,11 +96,15 @@ class TrackingCoordinator(
             repository.markActiveJourneysInterrupted()
         }
         val refreshed = repository.getJourneyDetails(unfinished.id)?.journey ?: unfinished
+        _state.value = ActiveTrackingState(
+            isLocationEnabled = locationTracker.isLocationEnabled(),
+            hasLocationPermission = locationTracker.hasLocationPermission()
+        )
         _interruptedSession.value = InterruptedSessionInfo(
             journey = refreshed,
             validSamplesCount = validSamples.size
         )
-        WidgetUpdater.refreshWidgets(appContext, ActiveTrackingState())
+        WidgetUpdater.refreshWidgets(appContext, _state.value)
     }
 
     fun startNewJourney(
@@ -182,6 +186,21 @@ class TrackingCoordinator(
         scope.launch {
             mutex.withLock {
                 if (_state.value.isActive) return@withLock
+                val hasPreciseLocation = locationTracker.hasLocationPermission()
+                val gpsEnabled = locationTracker.isLocationEnabled()
+                if (!hasPreciseLocation || !gpsEnabled) {
+                    _state.value = ActiveTrackingState(
+                        isLocationEnabled = gpsEnabled,
+                        hasLocationPermission = hasPreciseLocation,
+                        errorMessageResId = if (!hasPreciseLocation) {
+                            R.string.gps_permission_needed
+                        } else {
+                            R.string.gps_disabled_error
+                        }
+                    )
+                    WidgetUpdater.refreshWidgets(appContext, _state.value)
+                    return@withLock
+                }
                 notificationManager.cancelRecoveryNotification()
                 _interruptedSession.value = null
                 currentPreferences = settingsRepository.preferencesFlow.first()
