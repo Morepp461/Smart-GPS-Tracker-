@@ -63,6 +63,7 @@ class TrackingCoordinator(
     private var customName: String = ""
     private var breakNextRouteSegment: Boolean = false
     private var lastRecordedRouteTimestampMs: Long? = null
+    private var lastLocationRetryAtMs: Long = 0L
 
     private val _state = MutableStateFlow(ActiveTrackingState())
     val state: StateFlow<ActiveTrackingState> = _state.asStateFlow()
@@ -691,6 +692,19 @@ class TrackingCoordinator(
             val locEnabled = locationTracker.isLocationEnabled()
             val hasPerm = locationTracker.hasLocationPermission()
 
+            // A revoked precise-location permission can invalidate the active
+            // Fused request. Stop the stale callback and retry after the user
+            // grants permission again, without restarting the journey.
+            if (!hasPerm && locationTracker.isUpdating()) {
+                locationTracker.stopUpdates()
+            } else if (
+                hasPerm && locEnabled && !locationTracker.isUpdating() &&
+                nowMs - lastLocationRetryAtMs >= LOCATION_RETRY_INTERVAL_MS
+            ) {
+                lastLocationRetryAtMs = nowMs
+                notifyServiceProfileUpdated()
+            }
+
             // Check idle auto-pause even if GPS stopped emitting fixes
             if (cur.status == JourneyStatus.TRACKING) {
                 val tickAuto = autoPauseController.onTick(
@@ -827,6 +841,7 @@ class TrackingCoordinator(
         customName = journeyName
         breakNextRouteSegment = false
         lastRecordedRouteTimestampMs = null
+        lastLocationRetryAtMs = 0L
 
         val locEnabled = locationTracker.isLocationEnabled()
         val hasPerm = locationTracker.hasLocationPermission()
@@ -949,5 +964,6 @@ class TrackingCoordinator(
 
     companion object {
         private const val ROUTE_GAP_THRESHOLD_MS = 30_000L
+        private const val LOCATION_RETRY_INTERVAL_MS = 15_000L
     }
 }
