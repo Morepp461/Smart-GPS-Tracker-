@@ -60,6 +60,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationManagerCompat
+import android.app.NotificationManager
+import com.example.notification.TrackingNotificationManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.R
@@ -105,7 +107,7 @@ fun HomeTrackingScreen(
                     context,
                     Manifest.permission.POST_NOTIFICATIONS
                 ) == android.content.pm.PackageManager.PERMISSION_GRANTED) &&
-                NotificationManagerCompat.from(context).areNotificationsEnabled()
+                areTrackingNotificationsEnabled(context)
         )
     }
 
@@ -730,6 +732,23 @@ private fun PermissionBannerCard(
             }
         }
     }
+}
+
+private fun areTrackingNotificationsEnabled(context: android.content.Context): Boolean {
+    val runtimePermissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    if (!runtimePermissionGranted || !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+        return false
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val channel = context.getSystemService(NotificationManager::class.java)
+            ?.getNotificationChannel(TrackingNotificationManager.TRACKING_CHANNEL_ID)
+        if (channel?.importance == NotificationManager.IMPORTANCE_NONE) return false
+    }
+    return true
 }
 
 private fun isDeviceLocationEnabled(context: android.content.Context): Boolean {
