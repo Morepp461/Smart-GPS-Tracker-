@@ -23,7 +23,7 @@
 
     <uses-feature
         android:name="android.hardware.location.gps"
-        android:required="false" />
+        android:required="true" />
 
     <application
         android:name=".SmartGpsApp"
