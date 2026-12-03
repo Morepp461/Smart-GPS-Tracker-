@@ -234,7 +234,7 @@ private fun comparisonSegmentSummary(
             segment.transportMode == TransportMode.OTHER &&
             !segment.customModeName.isNullOrBlank()
         ) {
-            segment.customModeName
+            segment.customModeName.orEmpty()
         } else {
             stringResource(segment.transportMode.labelResId)
         }
