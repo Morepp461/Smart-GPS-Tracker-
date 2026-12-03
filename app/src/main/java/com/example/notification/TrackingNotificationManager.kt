@@ -194,6 +194,12 @@ class TrackingNotificationManager(private val context: Context) {
         }
     }
 
+    fun cancelTrackingNotification() {
+        runCatching {
+            NotificationManagerCompat.from(context).cancel(TRACKING_NOTIFICATION_ID)
+        }
+    }
+
     fun hasNotificationPermission(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
