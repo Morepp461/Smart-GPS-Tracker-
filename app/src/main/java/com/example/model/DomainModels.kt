@@ -119,7 +119,6 @@ data class UserPreferences(
     val gpsProfile: GpsProfile = GpsProfile.BALANCED,
     val autoPauseEnabled: Boolean = true,
     val autoResumeEnabled: Boolean = true,
-    val notificationsEnabled: Boolean = true,
     val ttsEnabled: Boolean = false,
     val ttsLanguage: TtsLanguage = TtsLanguage.INDONESIAN,
     val ttsSpeakDuration: Boolean = true,
