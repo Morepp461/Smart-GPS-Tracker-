@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.database.JourneyRepository
 import com.example.database.recordedRouteSamples
+import com.example.database.hasRouteGapBefore
 import com.example.database.LocationSampleEntity
 import com.example.database.SmartGpsDatabase
 import com.example.export.ExportManager
@@ -96,6 +97,36 @@ class DatabaseAndExportRobolectricTest {
         assertEquals(2, Regex("<trkseg>").findAll(gpx).count())
         assertFalse(gpx.contains("106.82"))
         assertTrue(gpx.contains("106.83"))
+    }
+
+    @Test
+    fun `route export splits at same-mode active segment recovery boundary under gap threshold`() = runTest {
+        val startMs = 1_700_200_000_000L
+        val id = repository.createJourney("Recovered GPS", TransportMode.WALKING, null, startMs)
+        val previous = LocationSampleEntity(
+            journeyId = id,
+            latitude = -6.2000,
+            longitude = 106.8166,
+            timestampMs = startMs,
+            horizontalAccuracyMeters = 5f,
+            isValid = true
+        )
+        repository.insertSample(previous)
+        repository.switchSegment(id, "ACTIVE", TransportMode.WALKING, null, startMs + 10_000L)
+        val current = LocationSampleEntity(
+            journeyId = id,
+            latitude = -6.2010,
+            longitude = 106.8176,
+            timestampMs = startMs + 20_000L,
+            horizontalAccuracyMeters = 5f,
+            isValid = true
+        )
+        repository.insertSample(current)
+        repository.closeOpenSegments(id, startMs + 30_000L)
+
+        val details = repository.getJourneyDetails(id)!!
+        assertTrue(details.hasRouteGapBefore(current, previous))
+        assertEquals(2, Regex("<trkseg>").findAll(exportManager.buildGpxString(details)).count())
     }
 
     @Test
