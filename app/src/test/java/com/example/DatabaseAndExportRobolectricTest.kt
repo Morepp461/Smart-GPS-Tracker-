@@ -37,11 +37,7 @@ class DatabaseAndExportRobolectricTest {
         db = Room.inMemoryDatabaseBuilder(context, SmartGpsDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        repository = JourneyRepository(
-            db.journeyDao(),
-            db.locationSampleDao(),
-            db.journeySegmentDao()
-        )
+        repository = JourneyRepository(db)
         exportManager = ExportManager(context)
     }
 
@@ -55,6 +51,9 @@ class DatabaseAndExportRobolectricTest {
         val startMs = 1_700_000_000_000L
         val id = repository.createJourney("Morning Commute", TransportMode.WALKING, null, startMs)
         repository.switchSegment(id, "ACTIVE", TransportMode.BUS, null, startMs + 300_000L)
+        val switchedSegments = repository.getSegments(id)
+        assertEquals(startMs + 300_000L, switchedSegments.first().endTimestampMs)
+        assertEquals(null, switchedSegments.last().endTimestampMs)
         repository.closeOpenSegments(id, startMs + 900_000L)
 
         repository.insertSamples(
