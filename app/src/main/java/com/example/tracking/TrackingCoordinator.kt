@@ -713,6 +713,27 @@ class TrackingCoordinator(
             val locEnabled = locationTracker.isLocationEnabled()
             val hasPerm = locationTracker.hasLocationPermission()
 
+            // Permission or provider readiness changes are route boundaries.
+            // Split once on each observed transition so a short outage cannot be
+            // mistaken for a continuous, accurately recorded route.
+            val locationReadinessChanged =
+                locEnabled != cur.isLocationEnabled || hasPerm != cur.hasLocationPermission
+            if (locationReadinessChanged && cur.status == JourneyStatus.TRACKING) {
+                cur.journeyId?.let { id ->
+                    repository.switchSegment(
+                        id,
+                        "ACTIVE",
+                        cur.currentMode,
+                        cur.customModeName,
+                        nowMs
+                    )
+                }
+                locationValidator.reset()
+                autoPauseController.reset()
+                lastRawFix = null
+                breakNextRouteSegment = true
+            }
+
             // A revoked precise-location permission can invalidate the active
             // Fused request. Stop the stale callback and retry after the user
             // grants permission again, without restarting the journey.
