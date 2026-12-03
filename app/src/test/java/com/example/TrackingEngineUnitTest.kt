@@ -71,6 +71,48 @@ class TrackingEngineUnitTest {
     }
 
     @Test
+    fun `location validator reanchors after auto pause without adding paused distance`() {
+        val validator = LocationValidator()
+        val beforePause = RawGpsFix(
+            latitude = -6.200000,
+            longitude = 106.816600,
+            timestampMs = 10_000L,
+            horizontalAccuracyMeters = 5f,
+            speedMps = 2f
+        )
+        assertTrue(validator.validate(beforePause, TransportMode.WALKING, GpsProfile.BALANCED).isValid)
+
+        val movingBeforePause = beforePause.copy(
+            latitude = -6.199900,
+            timestampMs = 20_000L
+        )
+        val beforePauseResult = validator.validate(
+            movingBeforePause,
+            TransportMode.WALKING,
+            GpsProfile.BALANCED
+        )
+        assertTrue(beforePauseResult.distanceAddedMeters > 0.0)
+
+        // Auto Pause closes the active interval. The first resumed fix is a new anchor.
+        validator.reset()
+        val resumeFix = beforePause.copy(
+            latitude = -6.190000,
+            timestampMs = 300_000L
+        )
+        val resumeResult = validator.validate(resumeFix, TransportMode.WALKING, GpsProfile.BALANCED)
+        assertTrue(resumeResult.isValid)
+        assertEquals(0.0, resumeResult.distanceAddedMeters, 0.001)
+
+        val afterResume = resumeFix.copy(
+            latitude = -6.189900,
+            timestampMs = 305_000L
+        )
+        val afterResumeResult = validator.validate(afterResume, TransportMode.WALKING, GpsProfile.BALANCED)
+        assertTrue(afterResumeResult.isValid)
+        assertTrue(afterResumeResult.distanceAddedMeters > 0.0)
+    }
+
+    @Test
     fun `location validator uses mode-aware speed limits for walking vs train`() {
         val walkValidator = LocationValidator()
         val t0 = RawGpsFix(-6.200000, 106.816600, 10_000L, 8f)
