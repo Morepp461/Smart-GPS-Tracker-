@@ -7,6 +7,7 @@ import com.example.SmartGpsApp
 import com.example.model.AppLanguage
 import com.example.model.AppThemeMode
 import com.example.model.GpsProfile
+import com.example.model.NotificationInterval
 import com.example.model.TransportMode
 import com.example.model.TtsLanguage
 import com.example.model.UserPreferences
@@ -70,6 +71,10 @@ class MainTrackingViewModel(application: Application) : AndroidViewModel(applica
 
     fun setGpsProfile(profile: GpsProfile) {
         viewModelScope.launch { settings.setGpsProfile(profile) }
+    }
+
+    fun setNotificationInterval(interval: NotificationInterval) {
+        viewModelScope.launch { settings.setNotificationInterval(interval) }
     }
 
     fun setAutoPauseEnabled(enabled: Boolean) {
