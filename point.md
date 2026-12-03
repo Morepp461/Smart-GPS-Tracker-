@@ -986,7 +986,7 @@ Urutan prioritas kerja:
 - [~] GAP-05: Delete All Data dan active session. Delete-all now stops service and clears session, notification, widget and local data state.
 - [~] GAP-06: Calories per segment. Added active-segment estimate and tests; validation pending.
 - [~] GAP-07: Statistik per moda. Filters and aggregates now use active journey segments; tests added.
-- [ ] GAP-10: WakeLock/service lifecycle.
+- [~] GAP-10: WakeLock/service lifecycle. Partial WakeLock is renewed at six-hour intervals and released on service destruction; physical battery/service QA remains.
 - [~] GAP-11: Gradle Wrapper/reproducible build. CI now generates and commits the canonical wrapper; awaiting workflow result.
 - [~] GAP-13: Test coverage dan CI. Added timestamp, mode, calories, delete-all and PDF tests plus Android CI workflow.
 - [ ] Seluruh PHASE 2 sampai PHASE 5.
@@ -1156,6 +1156,9 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 - Reworked PDF export to paginate long notes instead of silently truncating them.
 - Added unit/Robolectric tests for multi-mode calories, mode aggregates, future timestamps, PDF generation, and journey delete cascade.
 - Added Android CI for JDK/SDK setup, Gradle Wrapper generation, Room schema snapshot persistence, unit/Robolectric tests, lint, debug APK build, and artifact upload.
+
+**Latest source update:** service wake-lock renewal is implemented.  
+**Latest CI finding:** Kotlin compilation reported missing imports for the lifecycle resume effect; imports have now been added. The next CI run must confirm the fix before test/build status can advance.
 
 ## Verification status
 
