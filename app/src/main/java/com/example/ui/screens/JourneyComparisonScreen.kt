@@ -47,6 +47,8 @@ import com.example.util.LocaleHelper
 fun JourneyComparisonScreen(
     first: JourneyEntity?,
     second: JourneyEntity?,
+    firstSegments: List<JourneySegmentEntity> = emptyList(),
+    secondSegments: List<JourneySegmentEntity> = emptyList(),
     language: AppLanguage,
     onBack: () -> Unit
 ) {
@@ -192,10 +194,12 @@ fun JourneyComparisonScreen(
                                 (first.maxSpeedKmh <= 0.0 || second.maxSpeedKmh > first.maxSpeedKmh)
                         )
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                        val summaryA = comparisonSegmentSummary(firstSegments, modeA)
+                        val summaryB = comparisonSegmentSummary(secondSegments, modeB)
                         CompareRow(
-                            label = stringResource(R.string.select_transport_mode),
-                            valA = modeA,
-                            valB = modeB,
+                            label = stringResource(R.string.transport_segments),
+                            valA = summaryA,
+                            valB = summaryB,
                             highlightA = false,
                             highlightB = false
                         )
@@ -213,6 +217,27 @@ fun JourneyComparisonScreen(
             }
         }
     }
+}
+
+@Composable
+private fun comparisonSegmentSummary(
+    segments: List<JourneySegmentEntity>,
+    fallbackMode: String
+): String {
+    val activeModes = segments
+        .filter { it.segmentType == "ACTIVE" }
+        .sortedBy { it.startTimestampMs }
+        .map { segment ->
+            if (segment.transportMode == TransportMode.OTHER && !segment.customModeName.isNullOrBlank()) {
+                segment.customModeName
+            } else {
+                stringResource(segment.transportMode.labelResId)
+            }
+        }
+    val collapsed = activeModes.fold(emptyList<String>()) { result, mode ->
+        if (result.lastOrNull() == mode) result else result + mode
+    }
+    return collapsed.takeIf { it.isNotEmpty() }?.joinToString(" → ") ?: fallbackMode
 }
 
 @Composable
