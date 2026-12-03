@@ -8,6 +8,10 @@ on:
   push:
     branches:
       - main
+      - fix/smart-gps-final-ci
+    paths-ignore:
+      - "README.md"
+      - "point.md"
   pull_request:
     branches:
       - main
@@ -123,7 +127,6 @@ jobs:
           profile: pixel_2
           emulator-boot-timeout: 1200
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -accel off
-          disable-animations: true
           disable-animations: true
           script: ./gradlew :app:connectedDebugAndroidTest --no-daemon --no-configuration-cache --stacktrace
 
