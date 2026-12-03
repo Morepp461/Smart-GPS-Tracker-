@@ -111,6 +111,9 @@ class JourneyTimer(
                 manualPausedTimeMs += delta
             }
             JourneyStatus.PAUSED_AUTO -> {
+                // Auto-paused time remains part of Total Time and Stopped Time.
+                // It is also tracked separately for diagnostics, but is not added
+                // to Total Time a second time (snapshot derives Total from stoppedTimeMs).
                 autoPausedTimeMs += delta
                 stoppedTimeMs += delta
             }
