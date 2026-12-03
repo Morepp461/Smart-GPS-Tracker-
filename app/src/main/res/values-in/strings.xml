@@ -30,6 +30,7 @@
     <string name="gps_weak">GPS Lemah</string>
     <string name="gps_unavailable">GPS Tidak Tersedia</string>
     <string name="gps_disabled_error">Layanan lokasi (GPS) mati. Aktifkan GPS di pengaturan sistem untuk merekam jarak dan kecepatan akurat.</string>
+    <string name="tracking_start_failed">Pelacakan tidak dapat dimulai. Periksa izin lokasi dan notifikasi, lalu coba lagi.</string>
     <string name="gps_permission_needed">Izin lokasi diperlukan untuk merekam rute GPS dan kecepatan perjalanan.</string>
     <string name="gps_weak_hint">Sinyal GPS lemah. Usahakan berada di area terbuka untuk akurasi terbaik.</string>
     <string name="open_location_settings">Buka Pengaturan Lokasi</string>
