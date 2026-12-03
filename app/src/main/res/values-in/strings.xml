@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Smart GPS Tracker</string>
+    <string name="developer_credit">Dikembangkan oleh Morepp</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Beranda</string>
+    <string name="nav_history">Riwayat</string>
+    <string name="nav_statistics">Statistik</string>
+    <string name="nav_settings">Pengaturan</string>
+
+    <!-- Transport Modes -->
+    <string name="mode_walking">Jalan Kaki</string>
+    <string name="mode_running">Lari</string>
+    <string name="mode_bicycle">Sepeda</string>
+    <string name="mode_motorcycle">Sepeda Motor</string>
+    <string name="mode_car">Mobil</string>
+    <string name="mode_bus">Bus</string>
+    <string name="mode_train">Kereta</string>
+    <string name="mode_other">Lainnya / Kustom</string>
+    <string name="select_transport_mode">Pilih Moda Transportasi</string>
+    <string name="change_transport_mode">Ganti Moda Transportasi</string>
+    <string name="multi_mode_hint">Anda dapat mengganti moda transportasi kapan saja tanpa menghentikan tracking.</string>
+    <string name="custom_mode_label">Nama Moda Kustom</string>
+    <string name="custom_mode_placeholder">cth. Kapal Feri, Skuter</string>
+
+    <!-- GPS Status -->
+    <string name="gps_acquiring">Mencari GPS</string>
+    <string name="gps_good">GPS Baik</string>
+    <string name="gps_weak">GPS Lemah</string>
+    <string name="gps_unavailable">GPS Tidak Tersedia</string>
+    <string name="gps_disabled_error">Layanan lokasi (GPS) mati. Aktifkan GPS di pengaturan sistem untuk merekam jarak dan kecepatan akurat.</string>
+    <string name="gps_permission_needed">Izin lokasi diperlukan untuk merekam rute GPS dan kecepatan perjalanan.</string>
+    <string name="gps_weak_hint">Sinyal GPS lemah. Usahakan berada di area terbuka untuk akurasi terbaik.</string>
+    <string name="open_location_settings">Buka Pengaturan Lokasi</string>
+
+    <!-- Permissions -->
+    <string name="permission_location_title">Akses Lokasi Diperlukan</string>
+    <string name="permission_location_rationale">Smart GPS Tracker membutuhkan akses lokasi presisi untuk merekam rute, menghitung jarak, dan mengukur kecepatan. Seluruh data tetap tersimpan di perangkat Anda.</string>
+    <string name="permission_background_title">Akses Lokasi Latar Belakang</string>
+    <string name="permission_background_rationale">Izinkan akses lokasi "Sepanjang waktu" agar tracking tetap berjalan stabil saat layar mati atau saat Anda membuka aplikasi lain.</string>
+    <string name="permission_notification_title">Notifikasi Tracking</string>
+    <string name="permission_notification_rationale">Izin notifikasi memungkinkan aplikasi menampilkan stopwatch, jarak, serta tombol Jeda/Hentikan saat tracking berjalan di background.</string>
+    <string name="grant_permission">Berikan Izin</string>
+    <string name="allow_background">Izinkan Latar Belakang</string>
+    <string name="not_now">Nanti Saja</string>
+    <string name="open_app_settings">Pengaturan Aplikasi</string>
+
+    <!-- Home & Active Tracking -->
+    <string name="ready_to_track">Siap Merekam</string>
+    <string name="start_journey">Mulai Perjalanan</string>
+    <string name="resume_tracking">Lanjutkan</string>
+    <string name="pause_tracking">Jeda</string>
+    <string name="stop_tracking">Hentikan</string>
+    <string name="switch_mode">Ganti Moda</string>
+    <string name="journey_name_optional">Judul Perjalanan (Opsional)</string>
+    <string name="journey_name_hint">cth. Perjalanan Pagi</string>
+    <string name="status_idle">Siaga</string>
+    <string name="status_tracking">Merekam</string>
+    <string name="status_paused_manual">Dijeda (Manual)</string>
+    <string name="status_paused_auto">Jeda Otomatis</string>
+    <string name="status_completed">Selesai</string>
+    <string name="status_interrupted">Terputus</string>
+
+    <!-- Stop Confirmation -->
+    <string name="confirm_stop_title">Akhiri Perjalanan?</string>
+    <string name="confirm_stop_message">Apakah Anda ingin mengakhiri dan menyimpan perjalanan ini ke riwayat lokal?</string>
+    <string name="confirm_finish">Akhiri &amp; Simpan</string>
+    <string name="cancel">Batal</string>
+    <string name="discard">Buang</string>
+
+    <!-- Interrupted Session Recovery -->
+    <string name="recovery_title">Sesi Perjalanan Terputus</string>
+    <string name="recovery_message">Ditemukan perjalanan aktif yang terhenti (misalnya akibat restart perangkat atau pembatasan sistem). Pilih tindakan:</string>
+    <string name="recovery_recover">Pulihkan &amp; Lanjutkan</string>
+    <string name="recovery_finish">Selesaikan &amp; Simpan</string>
+    <string name="recovery_discard">Buang Sesi</string>
+
+    <!-- Metrics & Units -->
+    <string name="metric_total_duration">Total Durasi</string>
+    <string name="metric_moving_time">Waktu Bergerak</string>
+    <string name="metric_stopped_time">Waktu Berhenti</string>
+    <string name="metric_paused_time">Waktu Jeda</string>
+    <string name="metric_distance">Total Jarak</string>
+    <string name="metric_current_speed">Kecepatan Saat Ini</string>
+    <string name="metric_avg_speed">Kecepatan Rata-rata</string>
+    <string name="metric_avg_speed_moving">Rata-rata (Bergerak)</string>
+    <string name="metric_avg_speed_total">Rata-rata (Total)</string>
+    <string name="metric_max_speed">Kecepatan Maksimum</string>
+    <string name="metric_elevation">Elevasi</string>
+    <string name="metric_elevation_gain">Kenaikan Elevasi</string>
+    <string name="metric_calories">Perkiraan Kalori</string>
+    <string name="calories_disclaimer">Hanya perkiraan aktivitas, bukan pengukuran medis.</string>
+    <string name="metric_start_location">Koordinat Awal</string>
+    <string name="metric_end_location">Koordinat Akhir</string>
+    <string name="metric_start_time">Waktu Mulai</string>
+    <string name="metric_end_time">Waktu Selesai</string>
+    <string name="unit_km">km</string>
+    <string name="unit_kmh">km/jam</string>
+    <string name="unit_m">m</string>
+    <string name="unit_kcal">kkal</string>
+    <string name="unavailable">Tidak Tersedia</string>
+
+    <!-- Map -->
+    <string name="live_map">Peta Langsung</string>
+    <string name="route_map">Peta Rute</string>
+    <string name="map_offline_notice">Mode offline: tile peta tidak tersedia, perekaman GPS tetap berjalan normal.</string>
+    <string name="map_start_marker">Mulai</string>
+    <string name="map_end_marker">Akhir</string>
+    <string name="map_current_marker">Posisi</string>
+    <string name="recenter_map">Pusatkan</string>
+    <string name="no_route_points">Menunggu koordinat GPS yang valid…</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_name">Tracking GPS Aktif</string>
+    <string name="notif_channel_desc">Menampilkan durasi, jarak, kecepatan langsung, dan kontrol cepat.</string>
+    <string name="notif_recovery_channel_name">Pemulihan Perjalanan</string>
+    <string name="notif_recovery_title">Perjalanan Belum Selesai Terdeteksi</string>
+    <string name="notif_recovery_body">Ketuk untuk memulihkan, menyelesaikan, atau membuang sesi yang terputus.</string>
+    <string name="notif_open_app">Buka</string>
+
+    <!-- History & Journey Details -->
+    <string name="history_title">Riwayat Perjalanan</string>
+    <string name="history_empty_title">Belum Ada Perjalanan</string>
+    <string name="history_empty_desc">Mulai perjalanan GPS pertama Anda dari tab Beranda. Semua data tersimpan lokal di perangkat ini.</string>
+    <string name="search_journeys">Cari perjalanan…</string>
+    <string name="all_modes">Semua</string>
+    <string name="compare_mode">Bandingkan</string>
+    <string name="compare_selected">Bandingkan (%1$d)</string>
+    <string name="select_two_to_compare">Pilih 2 perjalanan untuk dibandingkan</string>
+    <string name="journey_details">Detail Perjalanan</string>
+    <string name="rename_journey">Ubah Nama Perjalanan</string>
+    <string name="new_journey_name">Nama Perjalanan</string>
+    <string name="save">Simpan</string>
+    <string name="notes_label">Catatan Perjalanan</string>
+    <string name="notes_placeholder">Tambahkan catatan kondisi jalan, cuaca, atau lokasi penting…</string>
+    <string name="edit_notes">Ubah Catatan</string>
+    <string name="delete_journey">Hapus Perjalanan</string>
+    <string name="delete_journey_confirm">Hapus perjalanan ini secara permanen dari perangkat Anda?</string>
+    <string name="delete">Hapus</string>
+    <string name="segments_title">Segmen Transportasi</string>
+    <string name="samples_summary">Sampel GPS: %1$d valid / %2$d disaring</string>
+
+    <!-- Statistics & Charts -->
+    <string name="statistics_title">Ringkasan Statistik</string>
+    <string name="statistics_empty">Selesaikan minimal satu perjalanan untuk melihat statistik dan grafik.</string>
+    <string name="total_journeys">Total Perjalanan</string>
+    <string name="speed_graph">Grafik Kecepatan (km/jam)</string>
+    <string name="elevation_graph">Grafik Elevasi (m)</string>
+    <string name="chart_insufficient_data">Data GPS tervalidasi belum cukup untuk menampilkan grafik.</string>
+    <string name="comparison_title">Perbandingan Perjalanan</string>
+    <string name="mode_breakdown">Berdasarkan Moda Transportasi</string>
+
+    <!-- Export & Share -->
+    <string name="export_and_share">Ekspor &amp; Bagikan</string>
+    <string name="export_gpx">Ekspor GPX</string>
+    <string name="export_csv">Ekspor CSV</string>
+    <string name="export_pdf">Ekspor PDF</string>
+    <string name="share_image">Bagikan Gambar</string>
+    <string name="share_summary">Bagikan Ringkasan</string>
+    <string name="export_success">Ekspor berhasil disimpan.</string>
+    <string name="export_error">Ekspor gagal: %1$s</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="section_appearance">Tampilan &amp; Bahasa</string>
+    <string name="setting_language">Bahasa</string>
+    <string name="lang_system">Default Sistem</string>
+    <string name="lang_indonesian">Bahasa Indonesia</string>
+    <string name="lang_english">English</string>
+    <string name="setting_theme">Tema</string>
+    <string name="theme_system">Default Sistem</string>
+    <string name="theme_light">Terang</string>
+    <string name="theme_dark">Gelap</string>
+
+    <string name="section_gps">GPS &amp; Tracking</string>
+    <string name="setting_gps_profile">Profil Akurasi GPS</string>
+    <string name="gps_profile_balanced">Seimbang (Default)</string>
+    <string name="gps_profile_balanced_desc">Keseimbangan optimal antara akurasi rute dan hemat baterai.</string>
+    <string name="gps_profile_high">Akurasi Tinggi</string>
+    <string name="gps_profile_high_desc">Presisi pengambilan GPS maksimal; konsumsi baterai lebih tinggi.</string>
+    <string name="setting_auto_pause">Auto Pause</string>
+    <string name="setting_auto_pause_desc">Otomatis menjeda waktu bergerak saat terdeteksi diam berkelanjutan.</string>
+    <string name="setting_auto_resume">Auto Resume</string>
+    <string name="setting_auto_resume_desc">Otomatis melanjutkan tracking saat pergerakan konsisten terdeteksi.</string>
+
+    <string name="section_tts">Pengumuman Suara (TTS)</string>
+    <string name="setting_tts_enable">Aktifkan Suara Setiap 1 Menit</string>
+    <string name="setting_tts_language">Bahasa Suara</string>
+    <string name="tts_speak_duration">Bacakan Total Durasi</string>
+    <string name="tts_speak_distance">Bacakan Total Jarak</string>
+    <string name="tts_speak_current_speed">Bacakan Kecepatan Saat Ini</string>
+    <string name="tts_speak_avg_speed">Bacakan Kecepatan Rata-rata</string>
+    <string name="tts_speak_on_pause">Umumkan Saat Jeda Manual</string>
+    <string name="tts_test_voice">Uji Suara</string>
+    <string name="tts_status_ready">Mesin suara siap.</string>
+    <string name="tts_status_unavailable">Mesin TTS atau bahasa suara yang dipilih tidak tersedia di perangkat ini.</string>
+
+    <string name="section_notifications">Notifikasi</string>
+    <string name="setting_notif_enable">Pembaruan Notifikasi Tiap 1 Menit</string>
+    <string name="setting_notif_desc">Pertahankan notifikasi aktif berisi stopwatch, jarak, dan kontrol cepat.</string>
+
+    <string name="section_privacy_device">Privasi &amp; Keandalan Perangkat</string>
+    <string name="privacy_notice">100% penyimpanan lokal. Tanpa akun, tanpa iklan, dan nol unggahan lokasi.</string>
+    <string name="battery_optimization_title">Penghemat Baterai &amp; Batasan OEM</string>
+    <string name="battery_optimization_desc">Beberapa perangkat (seperti Infinix/XOS atau penghemat baterai ketat) dapat menghentikan layanan latar belakang. Kecualikan aplikasi ini dari pembatasan baterai untuk perjalanan panjang. Tracking tidak dapat berlanjut jika HP mati, di-force stop, atau izin dicabut.</string>
+    <string name="open_battery_settings">Pengaturan Baterai</string>
+    <string name="delete_all_data">Hapus Semua Data Lokal</string>
+    <string name="delete_all_confirm">Hapus permanen semua riwayat perjalanan, sampel GPS, dan segmen dari perangkat ini?</string>
+    <string name="data_deleted">Semua data perjalanan lokal telah dihapus.</string>
+
+    <!-- Widgets -->
+    <string name="widget_small_name">Smart GPS Mini</string>
+    <string name="widget_small_desc">Menampilkan status tracking, stopwatch, dan total jarak langsung.</string>
+    <string name="widget_large_name">Smart GPS Dasbor</string>
+    <string name="widget_large_desc">Menampilkan stopwatch, jarak, kecepatan saat ini, rata-rata, dan akses cepat.</string>
+    <string name="widget_open">Buka Aplikasi</string>
+</resources>

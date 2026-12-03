@@ -1,0 +1,789 @@
+package com.example.tracking
+
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.ContextCompat
+import com.example.R
+import com.example.database.JourneyEntity
+import com.example.database.JourneyRepository
+import com.example.database.LocationSampleEntity
+import com.example.distance.DistanceCalculator
+import com.example.location.FusedLocationTracker
+import com.example.location.LocationValidator
+import com.example.location.RawGpsFix
+import com.example.model.GpsStatus
+import com.example.model.JourneyStatus
+import com.example.model.TransportMode
+import com.example.model.UserPreferences
+import com.example.notification.TrackingNotificationManager
+import com.example.settings.SettingsRepository
+import com.example.speech.JourneyTtsManager
+import com.example.timer.JourneyTimer
+import com.example.util.Formatters
+import com.example.util.LocaleHelper
+import com.example.widget.WidgetUpdater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+class TrackingCoordinator(
+    private val appContext: Context,
+    private val repository: JourneyRepository,
+    private val settingsRepository: SettingsRepository,
+    private val notificationManager: TrackingNotificationManager,
+    private val ttsManager: JourneyTtsManager
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mutex = Mutex()
+
+    val locationTracker = FusedLocationTracker(appContext)
+    private val locationValidator = LocationValidator()
+    private val timer = JourneyTimer()
+    private val autoPauseController = AutoPauseController()
+
+    private var currentPreferences = UserPreferences()
+    private var lastRawFix: RawGpsFix? = null
+    private var startLat: Double? = null
+    private var startLon: Double? = null
+    private var lastValidLat: Double? = null
+    private var lastValidLon: Double? = null
+    private var startTimestampMs: Long = 0L
+    private var lastPersistedSeconds: Long = 0L
+    private var lastMinuteBucket: Long = 0L
+    private var customName: String = ""
+
+    private val _state = MutableStateFlow(ActiveTrackingState())
+    val state: StateFlow<ActiveTrackingState> = _state.asStateFlow()
+
+    private val _interruptedSession = MutableStateFlow<InterruptedSessionInfo?>(null)
+    val interruptedSession: StateFlow<InterruptedSessionInfo?> = _interruptedSession.asStateFlow()
+
+    init {
+        scope.launch {
+            settingsRepository.preferencesFlow.collect { prefs ->
+                val prevProfile = currentPreferences.gpsProfile
+                currentPreferences = prefs
+                if (_state.value.isActive && prevProfile != prefs.gpsProfile) {
+                    notifyServiceProfileUpdated()
+                }
+            }
+        }
+    }
+
+    suspend fun checkForInterruptedSession() {
+        if (_state.value.isActive) return
+        val unfinished = repository.getLatestUnfinishedJourney() ?: return
+        val validSamples = repository.getValidSamples(unfinished.id)
+        if (unfinished.status != JourneyStatus.INTERRUPTED) {
+            repository.markActiveJourneysInterrupted()
+        }
+        val refreshed = repository.getJourneyDetails(unfinished.id)?.journey ?: unfinished
+        _interruptedSession.value = InterruptedSessionInfo(
+            journey = refreshed,
+            validSamplesCount = validSamples.size
+        )
+    }
+
+    fun startNewJourney(
+        nameInput: String,
+        mode: TransportMode,
+        customModeName: String?
+    ) {
+        scope.launch {
+            mutex.withLock {
+                if (_state.value.isActive) return@withLock
+                notificationManager.cancelRecoveryNotification()
+                _interruptedSession.value = null
+
+                currentPreferences = settingsRepository.preferencesFlow.first()
+                val nowMs = System.currentTimeMillis()
+                val resCtx = LocaleHelper.localizedContext(appContext, currentPreferences.language)
+                val resolvedTitle = nameInput.trim().ifEmpty {
+                    val modeLabel = if (mode == TransportMode.OTHER && !customModeName.isNullOrBlank()) {
+                        customModeName.trim()
+                    } else {
+                        resCtx.getString(mode.labelResId)
+                    }
+                    "$modeLabel • ${Formatters.formatDateTime(nowMs, LocaleHelper.resolveLocale(currentPreferences.language))}"
+                }
+
+                val journeyId = repository.createJourney(
+                    name = resolvedTitle,
+                    mode = mode,
+                    customModeName = customModeName?.trim()?.takeIf { it.isNotEmpty() },
+                    startTimestampMs = nowMs
+                )
+                settingsRepository.setActiveJourneyId(journeyId)
+
+                resetInternalSession(
+                    journeyId = journeyId,
+                    journeyName = resolvedTitle,
+                    mode = mode,
+                    customModeName = customModeName?.trim()?.takeIf { it.isNotEmpty() },
+                    startTimeMs = nowMs
+                )
+                timer.startNew()
+                startForegroundTrackingService()
+            }
+        }
+    }
+
+    fun recoverInterruptedSession() {
+        val info = _interruptedSession.value ?: return
+        scope.launch {
+            mutex.withLock {
+                if (_state.value.isActive) return@withLock
+                notificationManager.cancelRecoveryNotification()
+                _interruptedSession.value = null
+                currentPreferences = settingsRepository.preferencesFlow.first()
+
+                val journey = info.journey
+                val validSamples = repository.getValidSamples(journey.id)
+                val allSamples = repository.getJourneyDetails(journey.id)?.samples.orEmpty()
+                val routePoints = validSamples.map {
+                    RoutePoint(
+                        latitude = it.latitude,
+                        longitude = it.longitude,
+                        timestampMs = it.timestampMs,
+                        altitudeMeters = it.altitudeMeters,
+                        speedKmh = it.speedMps?.let { mps -> mps * 3.6 },
+                        accuracyMeters = it.horizontalAccuracyMeters
+                    )
+                }
+
+                locationValidator.reset()
+                autoPauseController.reset()
+                val lastValid = validSamples.lastOrNull()
+                if (lastValid != null) {
+                    locationValidator.restoreLastValidFix(
+                        RawGpsFix(
+                            latitude = lastValid.latitude,
+                            longitude = lastValid.longitude,
+                            timestampMs = lastValid.timestampMs,
+                            horizontalAccuracyMeters = lastValid.horizontalAccuracyMeters,
+                            altitudeMeters = lastValid.altitudeMeters,
+                            verticalAccuracyMeters = lastValid.verticalAccuracyMeters,
+                            speedMps = lastValid.speedMps,
+                            bearingDeg = lastValid.bearingDeg
+                        )
+                    )
+                }
+
+                startLat = journey.startLatitude ?: validSamples.firstOrNull()?.latitude
+                startLon = journey.startLongitude ?: validSamples.firstOrNull()?.longitude
+                lastValidLat = journey.endLatitude ?: lastValid?.latitude
+                lastValidLon = journey.endLongitude ?: lastValid?.longitude
+                startTimestampMs = journey.startTimestampMs
+                lastRawFix = null
+                lastPersistedSeconds = journey.totalDurationMs / 1000L
+                lastMinuteBucket = journey.totalDurationMs / 60_000L
+                customName = journey.name
+
+                val activeSegments = repository.getSegments(journey.id)
+                val latestMode = activeSegments.lastOrNull()?.transportMode ?: journey.transportMode
+                val latestCustomMode = activeSegments.lastOrNull()?.customModeName ?: journey.customModeName
+
+                val recoveredStatus = JourneyStatus.TRACKING
+                timer.restore(
+                    restoredStatus = recoveredStatus,
+                    movingMs = journey.movingTimeMs,
+                    stoppedMs = journey.stoppedTimeMs,
+                    manualPausedMs = journey.manualPausedTimeMs,
+                    autoPausedMs = journey.autoPausedTimeMs
+                )
+                repository.updateJourney(journey.copy(status = recoveredStatus))
+                repository.switchSegment(
+                    journeyId = journey.id,
+                    segmentType = "ACTIVE",
+                    mode = latestMode,
+                    customModeName = latestCustomMode,
+                    timestampMs = System.currentTimeMillis()
+                )
+                settingsRepository.setActiveJourneyId(journey.id)
+
+                _state.value = ActiveTrackingState(
+                    isActive = true,
+                    journeyId = journey.id,
+                    journeyName = journey.name,
+                    status = recoveredStatus,
+                    currentMode = latestMode,
+                    customModeName = latestCustomMode,
+                    gpsStatus = if (locationTracker.isLocationEnabled()) GpsStatus.ACQUIRING else GpsStatus.UNAVAILABLE,
+                    totalDurationMs = journey.totalDurationMs,
+                    movingTimeMs = journey.movingTimeMs,
+                    stoppedTimeMs = journey.stoppedTimeMs,
+                    manualPausedTimeMs = journey.manualPausedTimeMs,
+                    autoPausedTimeMs = journey.autoPausedTimeMs,
+                    totalDistanceMeters = journey.totalDistanceMeters,
+                    currentSpeedKmh = null,
+                    averageSpeedMovingKmh = journey.averageSpeedMovingKmh,
+                    averageSpeedTotalKmh = journey.averageSpeedTotalKmh,
+                    maxSpeedKmh = journey.maxSpeedKmh,
+                    currentAltitudeMeters = lastValid?.altitudeMeters,
+                    estimatedCaloriesKcal = journey.estimatedCaloriesKcal,
+                    validSampleCount = validSamples.size,
+                    rejectedSampleCount = allSamples.size - validSamples.size,
+                    routePoints = routePoints,
+                    lastFixLatitude = lastValidLat,
+                    lastFixLongitude = lastValidLon,
+                    isLocationEnabled = locationTracker.isLocationEnabled(),
+                    hasLocationPermission = locationTracker.hasLocationPermission()
+                )
+                startForegroundTrackingService()
+            }
+        }
+    }
+
+    fun finishInterruptedSession() {
+        val info = _interruptedSession.value ?: return
+        scope.launch {
+            mutex.withLock {
+                notificationManager.cancelRecoveryNotification()
+                _interruptedSession.value = null
+                val journey = info.journey
+                val samples = repository.getJourneyDetails(journey.id)?.samples.orEmpty()
+                val elevation = DistanceCalculator.computeElevationStats(samples)
+                val endTs = journey.lastUpdatedAtMs.coerceAtLeast(journey.startTimestampMs)
+                repository.closeOpenSegments(journey.id, endTs)
+                repository.updateJourney(
+                    journey.copy(
+                        status = JourneyStatus.COMPLETED,
+                        endTimestampMs = endTs,
+                        minElevationMeters = elevation?.minMeters,
+                        maxElevationMeters = elevation?.maxMeters,
+                        elevationGainMeters = elevation?.gainMeters
+                    )
+                )
+                settingsRepository.setActiveJourneyId(null)
+            }
+        }
+    }
+
+    fun discardInterruptedSession() {
+        val info = _interruptedSession.value ?: return
+        scope.launch {
+            mutex.withLock {
+                notificationManager.cancelRecoveryNotification()
+                _interruptedSession.value = null
+                repository.deleteJourney(info.journey.id)
+                settingsRepository.setActiveJourneyId(null)
+            }
+        }
+    }
+
+    fun pauseManual() {
+        scope.launch {
+            mutex.withLock {
+                val cur = _state.value
+                if (!cur.isActive || cur.status == JourneyStatus.PAUSED_MANUAL) return@withLock
+                val nowMs = System.currentTimeMillis()
+                timer.pauseManual()
+                autoPauseController.reset()
+                cur.journeyId?.let { id ->
+                    repository.switchSegment(id, "PAUSED_MANUAL", cur.currentMode, cur.customModeName, nowMs)
+                }
+                publishTimerSnapshot(currentSpeedOverride = 0.0)
+                persistCurrentJourney(JourneyStatus.PAUSED_MANUAL, null)
+                updateNotificationNow()
+                WidgetUpdater.refreshWidgets(appContext, _state.value)
+            }
+        }
+    }
+
+    fun resumeTracking() {
+        scope.launch {
+            mutex.withLock {
+                val cur = _state.value
+                if (!cur.isActive || cur.status == JourneyStatus.TRACKING) return@withLock
+                val nowMs = System.currentTimeMillis()
+                timer.resume()
+                autoPauseController.reset()
+                cur.journeyId?.let { id ->
+                    repository.switchSegment(id, "ACTIVE", cur.currentMode, cur.customModeName, nowMs)
+                }
+                publishTimerSnapshot(currentSpeedOverride = null)
+                persistCurrentJourney(JourneyStatus.TRACKING, null)
+                updateNotificationNow()
+                WidgetUpdater.refreshWidgets(appContext, _state.value)
+            }
+        }
+    }
+
+    fun switchTransportMode(newMode: TransportMode, customModeName: String? = null) {
+        scope.launch {
+            mutex.withLock {
+                val cur = _state.value
+                if (!cur.isActive) return@withLock
+                val cleanCustom = if (newMode == TransportMode.OTHER) {
+                    customModeName?.trim()?.takeIf { it.isNotEmpty() }
+                } else null
+                if (cur.currentMode == newMode && cur.customModeName == cleanCustom) return@withLock
+
+                val nowMs = System.currentTimeMillis()
+                val segmentType = when (cur.status) {
+                    JourneyStatus.PAUSED_MANUAL -> "PAUSED_MANUAL"
+                    JourneyStatus.PAUSED_AUTO -> "PAUSED_AUTO"
+                    else -> "ACTIVE"
+                }
+                cur.journeyId?.let { id ->
+                    repository.switchSegment(id, segmentType, newMode, cleanCustom, nowMs)
+                }
+                _state.value = cur.copy(
+                    currentMode = newMode,
+                    customModeName = cleanCustom
+                )
+                persistCurrentJourney(cur.status, null)
+                WidgetUpdater.refreshWidgets(appContext, _state.value)
+            }
+        }
+    }
+
+    fun stopAndSaveJourney(onFinished: ((Long?) -> Unit)? = null) {
+        scope.launch {
+            var completedId: Long? = null
+            mutex.withLock {
+                val cur = _state.value
+                if (!cur.isActive) {
+                    onFinished?.invoke(null)
+                    return@withLock
+                }
+                val finalSnap = timer.stop()
+                val endMs = System.currentTimeMillis()
+                val journeyId = cur.journeyId
+                if (journeyId != null) {
+                    repository.closeOpenSegments(journeyId, endMs)
+                    val samples = repository.getJourneyDetails(journeyId)?.samples.orEmpty()
+                    val elevation = DistanceCalculator.computeElevationStats(samples)
+                    val avgMoving = DistanceCalculator.calculateAverageSpeedKmh(
+                        cur.totalDistanceMeters,
+                        finalSnap.movingTimeMs
+                    )
+                    val avgTotal = DistanceCalculator.calculateAverageSpeedKmh(
+                        cur.totalDistanceMeters,
+                        finalSnap.totalDurationMs
+                    )
+                    val calories = DistanceCalculator.estimateCaloriesKcal(
+                        cur.currentMode,
+                        finalSnap.movingTimeMs,
+                        cur.totalDistanceMeters
+                    )
+                    val existing = repository.getJourneyDetails(journeyId)?.journey
+                    if (existing != null) {
+                        repository.updateJourney(
+                            existing.copy(
+                                endTimestampMs = endMs,
+                                status = JourneyStatus.COMPLETED,
+                                totalDistanceMeters = cur.totalDistanceMeters,
+                                totalDurationMs = finalSnap.totalDurationMs,
+                                movingTimeMs = finalSnap.movingTimeMs,
+                                stoppedTimeMs = finalSnap.stoppedTimeMs,
+                                manualPausedTimeMs = finalSnap.manualPausedTimeMs,
+                                autoPausedTimeMs = finalSnap.autoPausedTimeMs,
+                                averageSpeedMovingKmh = avgMoving,
+                                averageSpeedTotalKmh = avgTotal,
+                                maxSpeedKmh = cur.maxSpeedKmh,
+                                minElevationMeters = elevation?.minMeters,
+                                maxElevationMeters = elevation?.maxMeters,
+                                elevationGainMeters = elevation?.gainMeters,
+                                estimatedCaloriesKcal = calories,
+                                startLatitude = startLat,
+                                startLongitude = startLon,
+                                endLatitude = lastValidLat,
+                                endLongitude = lastValidLon
+                            )
+                        )
+                    }
+                    completedId = journeyId
+                }
+                settingsRepository.setActiveJourneyId(null)
+                stopForegroundTrackingService()
+                _state.value = ActiveTrackingState()
+                WidgetUpdater.refreshWidgets(appContext, _state.value)
+            }
+            onFinished?.invoke(completedId)
+        }
+    }
+
+    internal suspend fun onRawLocationReceived(fix: RawGpsFix) {
+        mutex.withLock {
+            val cur = _state.value
+            if (!cur.isActive) return@withLock
+            val journeyId = cur.journeyId ?: return@withLock
+            lastRawFix = fix
+
+            val gpsStatus = locationValidator.evaluateGpsStatus(
+                isLocationEnabled = locationTracker.isLocationEnabled(),
+                hasPermission = locationTracker.hasLocationPermission(),
+                lastFix = fix,
+                nowMs = System.currentTimeMillis()
+            )
+
+            // When manually paused, do not record movement distance or auto-resume
+            if (cur.status == JourneyStatus.PAUSED_MANUAL) {
+                _state.value = cur.copy(
+                    gpsStatus = gpsStatus,
+                    currentSpeedKmh = 0.0,
+                    isLocationEnabled = locationTracker.isLocationEnabled(),
+                    hasLocationPermission = locationTracker.hasLocationPermission()
+                )
+                return@withLock
+            }
+
+            val validation = locationValidator.validate(
+                fix = fix,
+                mode = cur.currentMode,
+                profile = currentPreferences.gpsProfile
+            )
+
+            val sampleEntity = LocationSampleEntity(
+                journeyId = journeyId,
+                latitude = fix.latitude,
+                longitude = fix.longitude,
+                timestampMs = fix.timestampMs,
+                horizontalAccuracyMeters = fix.horizontalAccuracyMeters,
+                altitudeMeters = fix.altitudeMeters,
+                verticalAccuracyMeters = fix.verticalAccuracyMeters,
+                speedMps = validation.validatedSpeedKmh?.div(3.6)?.toFloat() ?: fix.speedMps,
+                bearingDeg = fix.bearingDeg,
+                isValid = validation.isValid,
+                rejectionReason = validation.rejectionReason?.name
+            )
+            repository.insertSample(sampleEntity)
+
+            val autoAction = autoPauseController.onSampleEvaluated(
+                currentStatus = cur.status,
+                isMovingSample = validation.isMovingSample,
+                sampleTimestampMs = fix.timestampMs,
+                autoPauseEnabled = currentPreferences.autoPauseEnabled,
+                autoResumeEnabled = currentPreferences.autoResumeEnabled
+            )
+
+            var updatedStatus = cur.status
+            when (autoAction) {
+                AutoPauseAction.TRIGGER_AUTO_PAUSE -> {
+                    timer.pauseAuto()
+                    updatedStatus = JourneyStatus.PAUSED_AUTO
+                    repository.switchSegment(journeyId, "PAUSED_AUTO", cur.currentMode, cur.customModeName, fix.timestampMs)
+                }
+                AutoPauseAction.TRIGGER_AUTO_RESUME -> {
+                    timer.resume()
+                    updatedStatus = JourneyStatus.TRACKING
+                    repository.switchSegment(journeyId, "ACTIVE", cur.currentMode, cur.customModeName, fix.timestampMs)
+                }
+                AutoPauseAction.NONE -> Unit
+            }
+
+            if (updatedStatus == JourneyStatus.TRACKING) {
+                timer.setMoving(validation.isMovingSample)
+            }
+
+            val newDistance = if (validation.isValid && updatedStatus == JourneyStatus.TRACKING) {
+                cur.totalDistanceMeters + validation.distanceAddedMeters
+            } else {
+                cur.totalDistanceMeters
+            }
+
+            val newRoutePoints = if (validation.isValid) {
+                if (startLat == null) {
+                    startLat = fix.latitude
+                    startLon = fix.longitude
+                }
+                lastValidLat = fix.latitude
+                lastValidLon = fix.longitude
+                cur.routePoints + RoutePoint(
+                    latitude = fix.latitude,
+                    longitude = fix.longitude,
+                    timestampMs = fix.timestampMs,
+                    altitudeMeters = fix.altitudeMeters,
+                    speedKmh = validation.validatedSpeedKmh,
+                    accuracyMeters = fix.horizontalAccuracyMeters
+                )
+            } else {
+                cur.routePoints
+            }
+
+            val candidateSpeed = validation.validatedSpeedKmh
+            val newMaxSpeed = if (
+                validation.isValid &&
+                validation.isMovingSample &&
+                candidateSpeed != null &&
+                candidateSpeed <= cur.currentMode.maxRealisticSpeedKmh
+            ) {
+                maxOf(cur.maxSpeedKmh, candidateSpeed)
+            } else {
+                cur.maxSpeedKmh
+            }
+
+            val snap = timer.snapshot()
+            val avgMoving = DistanceCalculator.calculateAverageSpeedKmh(newDistance, snap.movingTimeMs)
+            val avgTotal = DistanceCalculator.calculateAverageSpeedKmh(newDistance, snap.totalDurationMs)
+            val calories = DistanceCalculator.estimateCaloriesKcal(cur.currentMode, snap.movingTimeMs, newDistance)
+
+            _state.value = cur.copy(
+                status = updatedStatus,
+                gpsStatus = gpsStatus,
+                totalDurationMs = snap.totalDurationMs,
+                movingTimeMs = snap.movingTimeMs,
+                stoppedTimeMs = snap.stoppedTimeMs,
+                manualPausedTimeMs = snap.manualPausedTimeMs,
+                autoPausedTimeMs = snap.autoPausedTimeMs,
+                totalDistanceMeters = newDistance,
+                currentSpeedKmh = if (updatedStatus == JourneyStatus.PAUSED_AUTO) 0.0 else candidateSpeed,
+                averageSpeedMovingKmh = avgMoving,
+                averageSpeedTotalKmh = avgTotal,
+                maxSpeedKmh = newMaxSpeed,
+                currentAltitudeMeters = fix.altitudeMeters ?: cur.currentAltitudeMeters,
+                estimatedCaloriesKcal = calories,
+                validSampleCount = cur.validSampleCount + if (validation.isValid) 1 else 0,
+                rejectedSampleCount = cur.rejectedSampleCount + if (!validation.isValid) 1 else 0,
+                routePoints = newRoutePoints,
+                lastFixLatitude = lastValidLat ?: fix.latitude,
+                lastFixLongitude = lastValidLon ?: fix.longitude,
+                isLocationEnabled = locationTracker.isLocationEnabled(),
+                hasLocationPermission = locationTracker.hasLocationPermission(),
+                errorMessageResId = when {
+                    !locationTracker.hasLocationPermission() -> R.string.gps_permission_needed
+                    !locationTracker.isLocationEnabled() -> R.string.gps_disabled_error
+                    gpsStatus == GpsStatus.WEAK -> R.string.gps_weak_hint
+                    else -> null
+                }
+            )
+
+            if (autoAction != AutoPauseAction.NONE) {
+                updateNotificationNow()
+                WidgetUpdater.refreshWidgets(appContext, _state.value)
+            }
+        }
+    }
+
+    internal suspend fun onOneSecondTick() {
+        mutex.withLock {
+            val cur = _state.value
+            if (!cur.isActive) return@withLock
+
+            val nowMs = System.currentTimeMillis()
+            val locEnabled = locationTracker.isLocationEnabled()
+            val hasPerm = locationTracker.hasLocationPermission()
+
+            // Check idle auto-pause even if GPS stopped emitting fixes
+            if (cur.status == JourneyStatus.TRACKING) {
+                val tickAuto = autoPauseController.onTick(
+                    currentStatus = cur.status,
+                    nowMs = nowMs,
+                    autoPauseEnabled = currentPreferences.autoPauseEnabled
+                )
+                if (tickAuto == AutoPauseAction.TRIGGER_AUTO_PAUSE) {
+                    timer.pauseAuto()
+                    cur.journeyId?.let { id ->
+                        repository.switchSegment(id, "PAUSED_AUTO", cur.currentMode, cur.customModeName, nowMs)
+                    }
+                    _state.value = _state.value.copy(status = JourneyStatus.PAUSED_AUTO, currentSpeedKmh = 0.0)
+                    updateNotificationNow()
+                }
+            }
+
+            // Detect stale speed if no GPS fix for > 12s
+            val fixAgeMs = lastRawFix?.let { nowMs - it.timestampMs } ?: Long.MAX_VALUE
+            val freshSpeed = if (fixAgeMs > 12_000L && cur.status == JourneyStatus.TRACKING) {
+                timer.setMoving(false)
+                null
+            } else {
+                cur.currentSpeedKmh
+            }
+
+            val gpsStatus = locationValidator.evaluateGpsStatus(
+                isLocationEnabled = locEnabled,
+                hasPermission = hasPerm,
+                lastFix = lastRawFix,
+                nowMs = nowMs
+            )
+
+            publishTimerSnapshot(
+                currentSpeedOverride = freshSpeed,
+                gpsStatusOverride = gpsStatus,
+                locationEnabled = locEnabled,
+                hasPermission = hasPerm
+            )
+
+            val updated = _state.value
+            val totalSeconds = updated.totalDurationMs / 1000L
+
+            // Periodic checkpoint every 15 seconds for crash/reboot recovery
+            if (totalSeconds - lastPersistedSeconds >= 15L) {
+                lastPersistedSeconds = totalSeconds
+                persistCurrentJourney(updated.status, null)
+                WidgetUpdater.refreshWidgets(appContext, updated)
+            }
+
+            // 1-minute tick for Notification update & TTS announcement
+            val minuteBucket = updated.totalDurationMs / 60_000L
+            if (minuteBucket > lastMinuteBucket && minuteBucket >= 1L) {
+                lastMinuteBucket = minuteBucket
+                if (currentPreferences.notificationsEnabled) {
+                    updateNotificationNow()
+                }
+                ttsManager.announceMinuteUpdate(
+                    preferences = currentPreferences,
+                    status = updated.status,
+                    totalDurationMs = updated.totalDurationMs,
+                    distanceMeters = updated.totalDistanceMeters,
+                    currentSpeedKmh = updated.currentSpeedKmh,
+                    averageSpeedKmh = updated.averageSpeedMovingKmh
+                )
+                WidgetUpdater.refreshWidgets(appContext, updated)
+            }
+        }
+    }
+
+    internal suspend fun onProviderStateChanged(enabled: Boolean) {
+        mutex.withLock {
+            val cur = _state.value
+            if (!cur.isActive) return@withLock
+            _state.value = cur.copy(
+                isLocationEnabled = enabled,
+                gpsStatus = if (!enabled) GpsStatus.UNAVAILABLE else cur.gpsStatus,
+                errorMessageResId = if (!enabled) R.string.gps_disabled_error else null
+            )
+        }
+    }
+
+    fun getPreferencesSnapshot(): UserPreferences = currentPreferences
+
+    private fun resetInternalSession(
+        journeyId: Long,
+        journeyName: String,
+        mode: TransportMode,
+        customModeName: String?,
+        startTimeMs: Long
+    ) {
+        locationValidator.reset()
+        autoPauseController.reset()
+        lastRawFix = null
+        startLat = null
+        startLon = null
+        lastValidLat = null
+        lastValidLon = null
+        startTimestampMs = startTimeMs
+        lastPersistedSeconds = 0L
+        lastMinuteBucket = 0L
+        customName = journeyName
+
+        val locEnabled = locationTracker.isLocationEnabled()
+        val hasPerm = locationTracker.hasLocationPermission()
+
+        _state.value = ActiveTrackingState(
+            isActive = true,
+            journeyId = journeyId,
+            journeyName = journeyName,
+            status = JourneyStatus.TRACKING,
+            currentMode = mode,
+            customModeName = customModeName,
+            gpsStatus = if (locEnabled && hasPerm) GpsStatus.ACQUIRING else GpsStatus.UNAVAILABLE,
+            isLocationEnabled = locEnabled,
+            hasLocationPermission = hasPerm,
+            errorMessageResId = when {
+                !hasPerm -> R.string.gps_permission_needed
+                !locEnabled -> R.string.gps_disabled_error
+                else -> null
+            }
+        )
+    }
+
+    private fun publishTimerSnapshot(
+        currentSpeedOverride: Double? = _state.value.currentSpeedKmh,
+        gpsStatusOverride: GpsStatus = _state.value.gpsStatus,
+        locationEnabled: Boolean = _state.value.isLocationEnabled,
+        hasPermission: Boolean = _state.value.hasLocationPermission
+    ) {
+        val cur = _state.value
+        val snap = timer.snapshot()
+        val avgMoving = DistanceCalculator.calculateAverageSpeedKmh(cur.totalDistanceMeters, snap.movingTimeMs)
+        val avgTotal = DistanceCalculator.calculateAverageSpeedKmh(cur.totalDistanceMeters, snap.totalDurationMs)
+        val calories = DistanceCalculator.estimateCaloriesKcal(cur.currentMode, snap.movingTimeMs, cur.totalDistanceMeters)
+        _state.value = cur.copy(
+            status = snap.status,
+            gpsStatus = gpsStatusOverride,
+            totalDurationMs = snap.totalDurationMs,
+            movingTimeMs = snap.movingTimeMs,
+            stoppedTimeMs = snap.stoppedTimeMs,
+            manualPausedTimeMs = snap.manualPausedTimeMs,
+            autoPausedTimeMs = snap.autoPausedTimeMs,
+            currentSpeedKmh = currentSpeedOverride,
+            averageSpeedMovingKmh = avgMoving,
+            averageSpeedTotalKmh = avgTotal,
+            estimatedCaloriesKcal = calories,
+            isLocationEnabled = locationEnabled,
+            hasLocationPermission = hasPermission,
+            errorMessageResId = when {
+                !hasPermission -> R.string.gps_permission_needed
+                !locationEnabled -> R.string.gps_disabled_error
+                gpsStatusOverride == GpsStatus.WEAK -> R.string.gps_weak_hint
+                else -> null
+            }
+        )
+    }
+
+    private suspend fun persistCurrentJourney(status: JourneyStatus, endTimestampMs: Long?) {
+        val cur = _state.value
+        val id = cur.journeyId ?: return
+        val existing = repository.getJourneyDetails(id)?.journey ?: return
+        repository.updateJourney(
+            existing.copy(
+                status = status,
+                endTimestampMs = endTimestampMs,
+                totalDistanceMeters = cur.totalDistanceMeters,
+                totalDurationMs = cur.totalDurationMs,
+                movingTimeMs = cur.movingTimeMs,
+                stoppedTimeMs = cur.stoppedTimeMs,
+                manualPausedTimeMs = cur.manualPausedTimeMs,
+                autoPausedTimeMs = cur.autoPausedTimeMs,
+                averageSpeedMovingKmh = cur.averageSpeedMovingKmh,
+                averageSpeedTotalKmh = cur.averageSpeedTotalKmh,
+                maxSpeedKmh = cur.maxSpeedKmh,
+                estimatedCaloriesKcal = cur.estimatedCaloriesKcal,
+                startLatitude = startLat,
+                startLongitude = startLon,
+                endLatitude = lastValidLat,
+                endLongitude = lastValidLon
+            )
+        )
+    }
+
+    private fun updateNotificationNow() {
+        val cur = _state.value
+        notificationManager.updateTrackingNotification(
+            language = currentPreferences.language,
+            status = cur.status,
+            totalDurationMs = cur.totalDurationMs,
+            distanceMeters = cur.totalDistanceMeters,
+            currentSpeedKmh = cur.currentSpeedKmh,
+            averageSpeedKmh = cur.averageSpeedMovingKmh
+        )
+    }
+
+    private fun startForegroundTrackingService() {
+        val intent = Intent(appContext, TrackingService::class.java).apply {
+            action = TrackingService.ACTION_START
+        }
+        ContextCompat.startForegroundService(appContext, intent)
+    }
+
+    private fun notifyServiceProfileUpdated() {
+        val intent = Intent(appContext, TrackingService::class.java).apply {
+            action = TrackingService.ACTION_REFRESH_GPS_PROFILE
+        }
+        runCatching { appContext.startService(intent) }
+    }
+
+    private fun stopForegroundTrackingService() {
+        val intent = Intent(appContext, TrackingService::class.java)
+        runCatching { appContext.stopService(intent) }
+    }
+}

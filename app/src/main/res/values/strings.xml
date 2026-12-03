@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Smart GPS Tracker</string>
+    <string name="developer_credit">Developed by Morepp</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_history">History</string>
+    <string name="nav_statistics">Statistics</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Transport Modes -->
+    <string name="mode_walking">Walking</string>
+    <string name="mode_running">Running</string>
+    <string name="mode_bicycle">Bicycle</string>
+    <string name="mode_motorcycle">Motorcycle</string>
+    <string name="mode_car">Car</string>
+    <string name="mode_bus">Bus</string>
+    <string name="mode_train">Train</string>
+    <string name="mode_other">Other / Custom</string>
+    <string name="select_transport_mode">Select Transport Mode</string>
+    <string name="change_transport_mode">Switch Transport Mode</string>
+    <string name="multi_mode_hint">You can switch transport modes anytime without stopping your journey.</string>
+    <string name="custom_mode_label">Custom Mode Name</string>
+    <string name="custom_mode_placeholder">e.g. Ferry, Scooter</string>
+
+    <!-- GPS Status -->
+    <string name="gps_acquiring">Acquiring GPS</string>
+    <string name="gps_good">GPS Good</string>
+    <string name="gps_weak">GPS Weak</string>
+    <string name="gps_unavailable">GPS Unavailable</string>
+    <string name="gps_disabled_error">Location services (GPS) are turned off. Enable GPS in system settings to record accurate distance and speed.</string>
+    <string name="gps_permission_needed">Location permission is required to record your GPS route and speed.</string>
+    <string name="gps_weak_hint">GPS signal is weak. Keep an open sky view for best accuracy.</string>
+    <string name="open_location_settings">Open Location Settings</string>
+
+    <!-- Permissions -->
+    <string name="permission_location_title">Location Access Required</string>
+    <string name="permission_location_rationale">Smart GPS Tracker needs precise location access to record your route, calculate distance, and measure speed. All data stays strictly on your device.</string>
+    <string name="permission_background_title">Background Location Access</string>
+    <string name="permission_background_rationale">Allow "All the time" location access so tracking keeps running reliably when your screen turns off or you switch apps.</string>
+    <string name="permission_notification_title">Tracking Notification</string>
+    <string name="permission_notification_rationale">Notification permission lets the app display your live stopwatch, distance, and quick Pause/Stop controls while tracking in the background.</string>
+    <string name="grant_permission">Grant Permission</string>
+    <string name="allow_background">Allow Background</string>
+    <string name="not_now">Not Now</string>
+    <string name="open_app_settings">App Settings</string>
+
+    <!-- Home & Active Tracking -->
+    <string name="ready_to_track">Ready to Record</string>
+    <string name="start_journey">Start Journey</string>
+    <string name="resume_tracking">Resume</string>
+    <string name="pause_tracking">Pause</string>
+    <string name="stop_tracking">Stop</string>
+    <string name="switch_mode">Switch Mode</string>
+    <string name="journey_name_optional">Journey Title (Optional)</string>
+    <string name="journey_name_hint">e.g. Morning Commute</string>
+    <string name="status_idle">Idle</string>
+    <string name="status_tracking">Tracking</string>
+    <string name="status_paused_manual">Paused (Manual)</string>
+    <string name="status_paused_auto">Auto-Paused</string>
+    <string name="status_completed">Completed</string>
+    <string name="status_interrupted">Interrupted</string>
+
+    <!-- Stop Confirmation -->
+    <string name="confirm_stop_title">Finish Journey?</string>
+    <string name="confirm_stop_message">Do you want to end and save this journey to your local history?</string>
+    <string name="confirm_finish">Finish &amp; Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="discard">Discard</string>
+
+    <!-- Interrupted Session Recovery -->
+    <string name="recovery_title">Interrupted Journey Found</string>
+    <string name="recovery_message">An active journey was interrupted (e.g. device restart or system termination). Choose how to proceed:</string>
+    <string name="recovery_recover">Recover &amp; Continue</string>
+    <string name="recovery_finish">Finish &amp; Save</string>
+    <string name="recovery_discard">Discard Session</string>
+
+    <!-- Metrics & Units -->
+    <string name="metric_total_duration">Total Duration</string>
+    <string name="metric_moving_time">Moving Time</string>
+    <string name="metric_stopped_time">Stopped Time</string>
+    <string name="metric_paused_time">Paused Time</string>
+    <string name="metric_distance">Total Distance</string>
+    <string name="metric_current_speed">Current Speed</string>
+    <string name="metric_avg_speed">Average Speed</string>
+    <string name="metric_avg_speed_moving">Avg Speed (Moving)</string>
+    <string name="metric_avg_speed_total">Avg Speed (Total)</string>
+    <string name="metric_max_speed">Maximum Speed</string>
+    <string name="metric_elevation">Elevation</string>
+    <string name="metric_elevation_gain">Elevation Gain</string>
+    <string name="metric_calories">Estimated Calories</string>
+    <string name="calories_disclaimer">Activity estimate only, not a medical measurement.</string>
+    <string name="metric_start_location">Start Coordinates</string>
+    <string name="metric_end_location">End Coordinates</string>
+    <string name="metric_start_time">Start Time</string>
+    <string name="metric_end_time">End Time</string>
+    <string name="unit_km">km</string>
+    <string name="unit_kmh">km/h</string>
+    <string name="unit_m">m</string>
+    <string name="unit_kcal">kcal</string>
+    <string name="unavailable">Unavailable</string>
+
+    <!-- Map -->
+    <string name="live_map">Live Map</string>
+    <string name="route_map">Route Map</string>
+    <string name="map_offline_notice">Offline mode: map tiles unavailable, GPS recording continues normally.</string>
+    <string name="map_start_marker">Start</string>
+    <string name="map_end_marker">End</string>
+    <string name="map_current_marker">Current</string>
+    <string name="recenter_map">Recenter</string>
+    <string name="no_route_points">Waiting for validated GPS coordinates…</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_name">Active GPS Tracking</string>
+    <string name="notif_channel_desc">Shows live journey duration, distance, speed, and quick controls.</string>
+    <string name="notif_recovery_channel_name">Journey Recovery</string>
+    <string name="notif_recovery_title">Unfinished Journey Detected</string>
+    <string name="notif_recovery_body">Tap to recover, finish, or discard your interrupted journey.</string>
+    <string name="notif_open_app">Open</string>
+
+    <!-- History & Journey Details -->
+    <string name="history_title">Journey History</string>
+    <string name="history_empty_title">No Journeys Yet</string>
+    <string name="history_empty_desc">Start your first GPS journey from the Home tab. All records stay locally on this device.</string>
+    <string name="search_journeys">Search journeys…</string>
+    <string name="all_modes">All</string>
+    <string name="compare_mode">Compare</string>
+    <string name="compare_selected">Compare (%1$d)</string>
+    <string name="select_two_to_compare">Select 2 journeys to compare</string>
+    <string name="journey_details">Journey Details</string>
+    <string name="rename_journey">Rename Journey</string>
+    <string name="new_journey_name">Journey Name</string>
+    <string name="save">Save</string>
+    <string name="notes_label">Journey Notes</string>
+    <string name="notes_placeholder">Add notes about road conditions, weather, or landmarks…</string>
+    <string name="edit_notes">Edit Notes</string>
+    <string name="delete_journey">Delete Journey</string>
+    <string name="delete_journey_confirm">Delete this journey permanently from your device?</string>
+    <string name="delete">Delete</string>
+    <string name="segments_title">Transport Segments</string>
+    <string name="samples_summary">GPS Samples: %1$d valid / %2$d filtered</string>
+
+    <!-- Statistics & Charts -->
+    <string name="statistics_title">Statistics Overview</string>
+    <string name="statistics_empty">Complete at least one journey to unlock aggregate statistics and charts.</string>
+    <string name="total_journeys">Total Journeys</string>
+    <string name="speed_graph">Speed Graph (km/h)</string>
+    <string name="elevation_graph">Elevation Graph (m)</string>
+    <string name="chart_insufficient_data">Not enough validated GPS data to plot this graph.</string>
+    <string name="comparison_title">Journey Comparison</string>
+    <string name="mode_breakdown">By Transport Mode</string>
+
+    <!-- Export & Share -->
+    <string name="export_and_share">Export &amp; Share</string>
+    <string name="export_gpx">Export GPX</string>
+    <string name="export_csv">Export CSV</string>
+    <string name="export_pdf">Export PDF</string>
+    <string name="share_image">Share Image</string>
+    <string name="share_summary">Share Summary</string>
+    <string name="export_success">Export saved successfully.</string>
+    <string name="export_error">Export failed: %1$s</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="section_appearance">Appearance &amp; Language</string>
+    <string name="setting_language">Language</string>
+    <string name="lang_system">System Default</string>
+    <string name="lang_indonesian">Bahasa Indonesia</string>
+    <string name="lang_english">English</string>
+    <string name="setting_theme">Theme</string>
+    <string name="theme_system">System Default</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
+    <string name="section_gps">GPS &amp; Tracking</string>
+    <string name="setting_gps_profile">GPS Accuracy Profile</string>
+    <string name="gps_profile_balanced">Balanced (Default)</string>
+    <string name="gps_profile_balanced_desc">Optimal balance of route accuracy and battery efficiency.</string>
+    <string name="gps_profile_high">High Accuracy</string>
+    <string name="gps_profile_high_desc">Maximum GPS sampling precision; uses more battery.</string>
+    <string name="setting_auto_pause">Auto Pause</string>
+    <string name="setting_auto_pause_desc">Automatically pause movement timer when sustained stillness is detected.</string>
+    <string name="setting_auto_resume">Auto Resume</string>
+    <string name="setting_auto_resume_desc">Automatically resume tracking when consistent movement returns.</string>
+
+    <string name="section_tts">Voice Announcements (TTS)</string>
+    <string name="setting_tts_enable">Enable 1-Minute Voice Updates</string>
+    <string name="setting_tts_language">Voice Language</string>
+    <string name="tts_speak_duration">Speak Total Duration</string>
+    <string name="tts_speak_distance">Speak Total Distance</string>
+    <string name="tts_speak_current_speed">Speak Current Speed</string>
+    <string name="tts_speak_avg_speed">Speak Average Speed</string>
+    <string name="tts_speak_on_pause">Announce During Manual Pause</string>
+    <string name="tts_test_voice">Test Voice</string>
+    <string name="tts_status_ready">Voice engine ready.</string>
+    <string name="tts_status_unavailable">TTS engine or selected voice language is unavailable on this device.</string>
+
+    <string name="section_notifications">Notifications</string>
+    <string name="setting_notif_enable">1-Minute Notification Updates</string>
+    <string name="setting_notif_desc">Keep a persistent tracking notification with live stopwatch, distance, and quick controls.</string>
+
+    <string name="section_privacy_device">Privacy &amp; Device Reliability</string>
+    <string name="privacy_notice">100% local storage. No account, no ads, and zero location uploads.</string>
+    <string name="battery_optimization_title">Battery Saver &amp; OEM Background Limits</string>
+    <string name="battery_optimization_desc">Some devices (such as Infinix/XOS or aggressive battery savers) may pause background tracking. Exclude this app from battery restrictions for reliable long trips. Tracking cannot continue if the phone shuts down, is force-stopped, or revokes permissions.</string>
+    <string name="open_battery_settings">Battery Settings</string>
+    <string name="delete_all_data">Delete All Local Data</string>
+    <string name="delete_all_confirm">Permanently erase all saved journeys, GPS samples, and segments from this device?</string>
+    <string name="data_deleted">All local journey data deleted.</string>
+
+    <!-- Widgets -->
+    <string name="widget_small_name">Smart GPS Mini</string>
+    <string name="widget_small_desc">Displays live tracking status, stopwatch, and total distance.</string>
+    <string name="widget_large_name">Smart GPS Dashboard</string>
+    <string name="widget_large_desc">Displays stopwatch, distance, current speed, average speed, and quick launch.</string>
+    <string name="widget_open">Open App</string>
+</resources>

@@ -1,11 +1,38 @@
-<div align="center">
+# Smart GPS Tracker
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**Developer:** Morepp  
+**Platform:** Native Android (Kotlin + Jetpack Compose)  
+**Monetization:** 100% Free, Zero Ads, Zero Cloud Tracking
 
-  <h1>Built with AI Studio</h2>
+## Overview
+Smart GPS Tracker is an offline-first Android application for recording real-time GPS journeys across multiple transport modes (`Walking`, `Running`, `Bicycle`, `Motorcycle`, `Car`, `Bus`, `Train`, and `Other / Custom`), including mid-journey mode switching.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Implemented Architecture & Features
+- **GPS Tracking & Filtering (`location/`, `distance/`):** Fused Location Provider with `Balanced` (default) and `High Accuracy` profiles, mode-aware unrealistic speed-jump filtering, accuracy thresholds, duplicate suppression, stationary GPS drift detection, and status indicators (`Acquiring`, `Good`, `Weak`, `Unavailable`).
+- **Monotonic Stopwatch (`timer/`):** Uses `SystemClock.elapsedRealtime()` separated into Total Duration, Moving Time, Stopped Time, Manual Paused Time, and Auto Paused Time.
+- **Background Foreground Service (`tracking/`):** `TrackingService` (`foregroundServiceType="location"`) owns location collection, distance & time calculation, periodic local Room checkpoints, 1-minute single-notification updates with Pause/Resume/Stop/Open actions, and 1-minute TTS announcements.
+- **Interrupted Session Recovery:** Detects unfinished sessions after crash, OS termination, or device restart (`BootRecoveryReceiver`) and offers Recover, Finish & Save, or Discard.
+- **Auto Pause & Auto Resume:** Multi-sample hysteresis detector preventing GPS drift oscillation, cleanly separated from manual pause.
+- **Text-to-Speech (`speech/`):** Independent 1-minute Indonesian and English announcements with overlap protection, active phone call detection, Test Voice, and configurable spoken fields.
+- **Live Map (`map/`):** Provider abstraction with OSMDroid online tiles and automatic offline vector route canvas rendering so GPS recording continues uninterrupted without internet.
+- **Local Database (`database/`):** Room database (`JourneyEntity`, `LocationSampleEntity`, `JourneySegmentEntity`) with schema migration support and DataStore Preferences (`settings/`).
+- **Statistics, History & Comparison (`history/`, `statistics/`):** Newest-first history, search, mode filters, rename, notes, delete, 2-journey side-by-side comparison, Speed & Elevation graphs, and estimated calories.
+- **Local Export & Share (`export/`):** Storage Access Framework GPX, CSV, PDF report (`PdfDocument`), and 1080x1350 Share Summary PNG via Android Share Sheet.
+- **Home-Screen Widgets (`widget/`):** Jetpack Glance `SmallTrackingWidget` and `LargeTrackingWidget` reflecting live tracking status, stopwatch, distance, and speeds.
+- **Localization & Design (`ui/`):** Full Indonesian (`values-in`) and English (`values`) support, Light / Dark / System themes combining Sporty Black-Red, Minimalist, and Liquid Glass surfaces.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Build Instructions
+```bash
+# Debug build
+gradle :app:assembleDebug
 
-</div>
+# Run local JVM & Robolectric test suite
+gradle :app:testDebugUnitTest
+
+# Release build (uses configured signing credentials when provided)
+gradle :app:assembleRelease
+```
+
+## Privacy & Android Platform Notes
+- All journey coordinates, samples, segments, and notes stay strictly on your device. No account, login, analytics, or server upload exists.
+- Continuous background tracking runs via an Android Foreground Service with `location` permission. Tracking cannot continue if the device powers off, is force-stopped by the user, revokes permissions, or if aggressive OEM battery savers (e.g., Infinix/XOS) kill background services unless battery optimization is exempted in system settings.

@@ -1,0 +1,64 @@
+package com.example
+
+import android.app.Application
+import com.example.database.JourneyRepository
+import com.example.database.SmartGpsDatabase
+import com.example.export.ExportManager
+import com.example.notification.TrackingNotificationManager
+import com.example.settings.SettingsRepository
+import com.example.speech.JourneyTtsManager
+import com.example.tracking.TrackingCoordinator
+import org.osmdroid.config.Configuration
+import java.io.File
+
+class SmartGpsApp : Application() {
+
+    lateinit var database: SmartGpsDatabase
+        private set
+    lateinit var journeyRepository: JourneyRepository
+        private set
+    lateinit var settingsRepository: SettingsRepository
+        private set
+    lateinit var notificationManager: TrackingNotificationManager
+        private set
+    lateinit var ttsManager: JourneyTtsManager
+        private set
+    lateinit var trackingCoordinator: TrackingCoordinator
+        private set
+    lateinit var exportManager: ExportManager
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        configureOsmdroid()
+
+        database = SmartGpsDatabase.getInstance(this)
+        journeyRepository = JourneyRepository(
+            database.journeyDao(),
+            database.locationSampleDao(),
+            database.journeySegmentDao()
+        )
+        settingsRepository = SettingsRepository(this)
+        notificationManager = TrackingNotificationManager(this)
+        notificationManager.ensureChannels()
+        ttsManager = JourneyTtsManager(this)
+        trackingCoordinator = TrackingCoordinator(
+            appContext = this,
+            repository = journeyRepository,
+            settingsRepository = settingsRepository,
+            notificationManager = notificationManager,
+            ttsManager = ttsManager
+        )
+        exportManager = ExportManager(this)
+    }
+
+    private fun configureOsmdroid() {
+        runCatching {
+            val osmConfig = Configuration.getInstance()
+            osmConfig.userAgentValue = "$packageName/1.0 (SmartGpsTracker by Morepp)"
+            val basePath = File(cacheDir, "osmdroid").apply { mkdirs() }
+            osmConfig.osmdroidBasePath = basePath
+            osmConfig.osmdroidTileCache = File(basePath, "tiles").apply { mkdirs() }
+        }
+    }
+}

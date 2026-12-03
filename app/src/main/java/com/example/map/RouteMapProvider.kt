@@ -1,0 +1,396 @@
+package com.example.map
+
+import android.content.Context
+import android.graphics.Color as AndroidColor
+import android.graphics.Paint as AndroidPaint
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Route
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.example.R
+import com.example.tracking.RoutePoint
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.BoundingBox
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
+import kotlin.math.max
+
+/**
+ * Maintainable Map Provider abstraction decoupling GPS tracking from the map renderer.
+ */
+interface MapConnectivityChecker {
+    fun isOnline(context: Context): Boolean
+}
+
+object DefaultMapConnectivityChecker : MapConnectivityChecker {
+    override fun isOnline(context: Context): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+}
+
+@Composable
+fun RouteMapView(
+    points: List<RoutePoint>,
+    isLiveTracking: Boolean,
+    modifier: Modifier = Modifier,
+    currentLat: Double? = null,
+    currentLon: Double? = null
+) {
+    val context = LocalContext.current
+    val isOnline = remember(points.size, isLiveTracking) {
+        DefaultMapConnectivityChecker.isOnline(context)
+    }
+    var recenterTrigger by remember { mutableIntStateOf(0) }
+    var osmFailed by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
+            .testTag("route_map_container")
+    ) {
+        if (isOnline && !osmFailed) {
+            OsmMapContainer(
+                points = points,
+                isLiveTracking = isLiveTracking,
+                currentLat = currentLat,
+                currentLon = currentLon,
+                recenterTrigger = recenterTrigger,
+                onMapFailure = { osmFailed = true },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            OfflineVectorRouteMap(
+                points = points,
+                isLiveTracking = isLiveTracking,
+                currentLat = currentLat,
+                currentLon = currentLon,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        // Offline notice pill (never blocks GPS tracking)
+        if (!isOnline || osmFailed) {
+            Surface(
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.CloudOff,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.map_offline_notice),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+
+        // Recenter button when points exist
+        if (points.isNotEmpty() || (currentLat != null && currentLon != null)) {
+            FilledTonalIconButton(
+                onClick = { recenterTrigger++ },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(10.dp)
+                    .size(48.dp)
+                    .testTag("map_recenter_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.MyLocation,
+                    contentDescription = stringResource(R.string.recenter_map)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OsmMapContainer(
+    points: List<RoutePoint>,
+    isLiveTracking: Boolean,
+    currentLat: Double?,
+    currentLon: Double?,
+    recenterTrigger: Int,
+    onMapFailure: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val startLabel = stringResource(R.string.map_start_marker)
+    val endLabel = stringResource(if (isLiveTracking) R.string.map_current_marker else R.string.map_end_marker)
+
+    val mapView = remember {
+        runCatching {
+            MapView(context).apply {
+                setTileSource(TileSourceFactory.MAPNIK)
+                setMultiTouchControls(true)
+                controller.setZoom(16.0)
+            }
+        }.onFailure { onMapFailure() }.getOrNull()
+    }
+
+    if (mapView == null) {
+        OfflineVectorRouteMap(points, isLiveTracking, currentLat, currentLon, modifier)
+        return
+    }
+
+    DisposableEffect(mapView) {
+        mapView.onResume()
+        onDispose {
+            mapView.onPause()
+            mapView.onDetach()
+        }
+    }
+
+    AndroidView(
+        factory = { mapView },
+        update = { mv ->
+            mv.overlays.clear()
+            val geoPoints = points.map { GeoPoint(it.latitude, it.longitude) }
+
+            if (geoPoints.size >= 2) {
+                val polyline = Polyline(mv).apply {
+                    setPoints(geoPoints)
+                    outlinePaint.color = AndroidColor.parseColor("#E53935")
+                    outlinePaint.strokeWidth = 10f
+                    outlinePaint.strokeCap = AndroidPaint.Cap.ROUND
+                    outlinePaint.strokeJoin = AndroidPaint.Join.ROUND
+                }
+                mv.overlays.add(polyline)
+            }
+
+            if (geoPoints.isNotEmpty()) {
+                val startMarker = Marker(mv).apply {
+                    position = geoPoints.first()
+                    title = startLabel
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                }
+                mv.overlays.add(startMarker)
+
+                val latestPoint = geoPoints.last()
+                val endMarker = Marker(mv).apply {
+                    position = latestPoint
+                    title = endLabel
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                }
+                mv.overlays.add(endMarker)
+            } else if (currentLat != null && currentLon != null) {
+                val currentMarker = Marker(mv).apply {
+                    position = GeoPoint(currentLat, currentLon)
+                    title = endLabel
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                }
+                mv.overlays.add(currentMarker)
+            }
+
+            if (isLiveTracking) {
+                val target = geoPoints.lastOrNull()
+                    ?: if (currentLat != null && currentLon != null) GeoPoint(currentLat, currentLon) else null
+                if (target != null) {
+                    mv.controller.animateTo(target)
+                    if (mv.zoomLevelDouble < 15.0) mv.controller.setZoom(16.5)
+                }
+            } else if (geoPoints.size >= 2) {
+                runCatching {
+                    val bbox = BoundingBox.fromGeoPointsSafe(geoPoints)
+                    mv.post {
+                        runCatching { mv.zoomToBoundingBox(bbox, true, 64) }
+                    }
+                }
+            } else if (geoPoints.size == 1) {
+                mv.controller.setCenter(geoPoints.first())
+                mv.controller.setZoom(16.5)
+            }
+
+            // Explicit recenter trigger handled through tag check
+            if (recenterTrigger > 0) {
+                if (!isLiveTracking && geoPoints.size >= 2) {
+                    runCatching {
+                        val bbox = BoundingBox.fromGeoPointsSafe(geoPoints)
+                        mv.zoomToBoundingBox(bbox, true, 64)
+                    }
+                } else {
+                    val target = geoPoints.lastOrNull()
+                        ?: if (currentLat != null && currentLon != null) GeoPoint(currentLat, currentLon) else null
+                    target?.let { mv.controller.animateTo(it) }
+                }
+            }
+
+            mv.invalidate()
+        },
+        modifier = modifier
+    )
+}
+
+@Composable
+fun OfflineVectorRouteMap(
+    points: List<RoutePoint>,
+    isLiveTracking: Boolean,
+    currentLat: Double? = null,
+    currentLon: Double? = null,
+    modifier: Modifier = Modifier
+) {
+    val gridColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+    val routeColor = Color(0xFFE53935)
+    val startColor = Color(0xFF22C55E)
+    val endColor = Color(0xFFEF4444)
+
+    Box(modifier = modifier) {
+        if (points.isEmpty() && (currentLat == null || currentLon == null)) {
+            Column(
+                modifier = Modifier.align(Alignment.Center).padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Route,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.no_route_points),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                // Draw subtle tactical grid
+                val step = 48.dp.toPx()
+                var x = 0f
+                while (x <= size.width) {
+                    drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                    x += step
+                }
+                var y = 0f
+                while (y <= size.height) {
+                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                    y += step
+                }
+
+                val coords = if (points.isNotEmpty()) {
+                    points.map { it.latitude to it.longitude }
+                } else {
+                    listOf(currentLat!! to currentLon!!)
+                }
+
+                val minLat = coords.minOf { it.first }
+                val maxLat = coords.maxOf { it.first }
+                val minLon = coords.minOf { it.second }
+                val maxLon = coords.maxOf { it.second }
+                val latSpan = max(maxLat - minLat, 0.0004)
+                val lonSpan = max(maxLon - minLon, 0.0004)
+
+                val pad = 36.dp.toPx()
+                val drawW = (size.width - pad * 2).coerceAtLeast(10f)
+                val drawH = (size.height - pad * 2).coerceAtLeast(10f)
+
+                val offsets = coords.map { (lat, lon) ->
+                    val nx = ((lon - minLon) / lonSpan).toFloat()
+                    val ny = 1f - ((lat - minLat) / latSpan).toFloat()
+                    Offset(pad + nx * drawW, pad + ny * drawH)
+                }
+
+                if (offsets.size >= 2) {
+                    val path = Path().apply {
+                        moveTo(offsets.first().x, offsets.first().y)
+                        for (i in 1 until offsets.size) {
+                            lineTo(offsets[i].x, offsets[i].y)
+                        }
+                    }
+                    drawPath(
+                        path = path,
+                        color = routeColor.copy(alpha = 0.25f),
+                        style = Stroke(width = 14f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    )
+                    drawPath(
+                        path = path,
+                        color = routeColor,
+                        style = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    )
+                }
+
+                val first = offsets.first()
+                drawCircle(color = Color.White, radius = 11f, center = first)
+                drawCircle(color = startColor, radius = 8f, center = first)
+
+                val last = offsets.last()
+                if (isLiveTracking) {
+                    drawCircle(color = endColor.copy(alpha = 0.28f), radius = 20f, center = last)
+                }
+                drawCircle(color = Color.White, radius = 11f, center = last)
+                drawCircle(color = endColor, radius = 8f, center = last)
+            }
+        }
+    }
+}
