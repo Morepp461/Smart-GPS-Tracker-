@@ -1,6 +1,9 @@
 package com.example
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -369,6 +372,16 @@ fun SmartGpsTrackerRoot(
                     text = {
                         Column {
                             Text(stringResource(R.string.recovery_message))
+                            val canRecover = trackingState.hasLocationPermission && trackingState.isLocationEnabled
+                            if (!canRecover || trackingState.errorMessageResId != null) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = trackingState.errorMessageResId?.let { stringResource(it) }
+                                        ?: stringResource(R.string.recovery_requires_location),
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                             Spacer(Modifier.height(10.dp))
                             Text(
                                 text = j.name,
@@ -393,6 +406,25 @@ fun SmartGpsTrackerRoot(
                                     .testTag("recovery_recover_button")
                             ) {
                                 Text(stringResource(R.string.recovery_recover))
+                            }
+                            if (!canRecover) {
+                                Spacer(Modifier.height(6.dp))
+                                OutlinedButton(
+                                    onClick = {
+                                        val settingsIntent = if (!trackingState.hasLocationPermission) {
+                                            Intent(
+                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                Uri.parse("package:${baseContext.packageName}")
+                                            )
+                                        } else {
+                                            Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                                        }
+                                        runCatching { baseContext.startActivity(settingsIntent) }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(stringResource(R.string.open_settings))
+                                }
                             }
                             Spacer(Modifier.height(6.dp))
                             OutlinedButton(
