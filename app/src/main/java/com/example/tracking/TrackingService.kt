@@ -93,7 +93,7 @@ class TrackingService : Service() {
             totalDurationMs = state.totalDurationMs,
             distanceMeters = state.totalDistanceMeters,
             currentSpeedKmh = state.currentSpeedKmh,
-            averageSpeedKmh = state.averageSpeedMovingKmh
+            averageSpeedKmh = state.averageSpeedMovingKmh.takeIf { state.totalDistanceMeters > 0.0 && state.movingTimeMs > 1_000L }
         )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
