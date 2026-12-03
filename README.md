@@ -43,6 +43,21 @@ gradlew.bat :app:assembleRelease
 
 The release build requires a valid signing keystore. Keep signing credentials outside version control and provide them through `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD`. Debug APKs are signed with the repository's shared development-only `debug.keystore` so successive debug builds can update the same installation. This key is not for release signing.
 
+## CSV Export Schema
+
+CSV exports contain two documented sections:
+- `metric,value,unit`: one row per journey statistic, with explicit units and `Unavailable` when a speed metric cannot be measured.
+- `# LOCATION SAMPLES`: one row per stored sample, including UTC timestamp, coordinates, accuracy, optional elevation/speed/bearing, validation status, and rejection reason.
+
+Values use a locale-independent decimal point and UTC ISO-8601 timestamps so the file can be imported consistently by spreadsheet tools.
+
+## Permissions
+
+- Precise location is required to start GPS journey recording. Approximate-only access is not treated as a valid GPS tracking permission.
+- The app does not request the separate all-the-time/background location permission. The location Foreground Service is started while the app is visible and continues tracking while the screen is off or the app is in the background, subject to Android and device-maker restrictions.
+- Notification permission is requested on Android 13+ so the ongoing tracking notification can appear in the notification drawer. If notifications are disabled in system settings, the app explains how to re-enable them; Android may still show foreground-service status in its system task manager.
+
 ## Privacy & Android Platform Notes
 - All journey coordinates, samples, segments, and notes stay strictly on your device. No account, login, analytics, or server upload exists.
-- Continuous background tracking runs via an Android Foreground Service with `location` permission. Tracking cannot continue if the device powers off, is force-stopped by the user, revokes permissions, or if aggressive OEM battery savers (e.g., Infinix/XOS) kill background services unless battery optimization is exempted in system settings.
+- Internet access is used for online map tiles only. GPS tracking, timer, distance calculations, history, and local exports do not depend on internet.
+- Continuous background tracking runs via an Android location Foreground Service. Tracking cannot continue if the device powers off, is force-stopped by the user, location permission is revoked, GPS is disabled, or aggressive OEM battery management (e.g., Infinix/XOS) terminates background services. Android and OEM restrictions cannot be bypassed by the app.
