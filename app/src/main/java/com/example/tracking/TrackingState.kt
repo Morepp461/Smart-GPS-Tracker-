@@ -11,7 +11,8 @@ data class RoutePoint(
     val timestampMs: Long,
     val altitudeMeters: Double? = null,
     val speedKmh: Double? = null,
-    val accuracyMeters: Float = 0f
+    val accuracyMeters: Float = 0f,
+    val isGapBefore: Boolean = false
 )
 
 data class ActiveTrackingState(
