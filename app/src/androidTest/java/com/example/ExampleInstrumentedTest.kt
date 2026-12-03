@@ -1,9 +1,12 @@
 package com.example
 
-import android.content.Intent
+import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -20,19 +23,11 @@ class ExampleInstrumentedTest {
     val appContext = InstrumentationRegistry.getInstrumentation().targetContext
     assertEquals(BuildConfig.APPLICATION_ID, appContext.packageName)
   }
+  @get:Rule
+  val composeTestRule = createAndroidComposeRule<MainActivity>()
+
   @Test
-  fun mainActivityLaunchesWithoutCrashing() {
-    val instrumentation = InstrumentationRegistry.getInstrumentation()
-    val intent = Intent(instrumentation.targetContext, MainActivity::class.java).apply {
-      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    val activity = instrumentation.startActivitySync(intent) as MainActivity
-
-    try {
-      assertFalse(activity.isFinishing)
-    } finally {
-      instrumentation.runOnMainSync { activity.finish() }
-    }
+  fun mainActivityShowsStartJourneyControl() {
+    composeTestRule.onNodeWithTag("start_journey_button").assertExists()
   }
-
 }
