@@ -407,6 +407,7 @@ fun SmartGpsTrackerRoot(
                         ) {
                             Button(
                                 onClick = { mainViewModel.recoverInterrupted() },
+                                enabled = canRecover,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("recovery_recover_button")
