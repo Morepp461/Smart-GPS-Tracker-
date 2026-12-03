@@ -202,6 +202,7 @@
     <string name="segment_paused_manual">Jeda manual</string>
     <string name="segment_paused_auto">Jeda otomatis</string>
     <string name="transport_segments">Segmen transportasi</string>
+    <string name="time_categories_note">Waktu berhenti mencakup Jeda Otomatis; Waktu Jeda Manual dihitung terpisah.</string>
     <string name="battery_optimization_title">Penghemat Baterai &amp; Batasan OEM</string>
     <string name="battery_optimization_desc">Beberapa perangkat (seperti Infinix/XOS atau penghemat baterai ketat) dapat menghentikan layanan latar belakang. Kecualikan aplikasi ini dari pembatasan baterai untuk perjalanan panjang. Tracking tidak dapat berlanjut jika HP mati, di-force stop, atau izin dicabut.</string>
     <string name="open_battery_settings">Pengaturan Baterai</string>
