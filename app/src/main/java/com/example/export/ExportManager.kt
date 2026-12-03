@@ -84,9 +84,9 @@ class ExportManager(private val context: Context) {
             appendLine("stopped_time_ms,${j.stoppedTimeMs},ms")
             appendLine("manual_paused_time_ms,${j.manualPausedTimeMs},ms")
             appendLine("auto_paused_time_ms,${j.autoPausedTimeMs},ms")
-            appendLine("avg_speed_moving_kmh,${String.format(Locale.US, "%.2f", j.averageSpeedMovingKmh)},km/h")
-            appendLine("avg_speed_total_kmh,${String.format(Locale.US, "%.2f", j.averageSpeedTotalKmh)},km/h")
-            appendLine("max_speed_kmh,${String.format(Locale.US, "%.2f", j.maxSpeedKmh)},km/h")
+            appendLine("avg_speed_moving_kmh,${if (j.totalDistanceMeters > 0.0 && j.movingTimeMs > 1_000L) String.format(Locale.US, "%.2f", j.averageSpeedMovingKmh) else "Unavailable"},km/h")
+            appendLine("avg_speed_total_kmh,${if (j.totalDistanceMeters > 0.0 && j.totalDurationMs > 1_000L) String.format(Locale.US, "%.2f", j.averageSpeedTotalKmh) else "Unavailable"},km/h")
+            appendLine("max_speed_kmh,${j.maxSpeedKmh.takeIf { it > 0.0 }?.let { String.format(Locale.US, "%.2f", it) } ?: "Unavailable"},km/h")
             appendLine("elevation_gain_m,${j.elevationGainMeters?.let { String.format(Locale.US, "%.1f", it) } ?: "Unavailable"},m")
             appendLine("estimated_calories_kcal,${String.format(Locale.US, "%.1f", j.estimatedCaloriesKcal)},kcal_estimate")
             appendLine()
@@ -199,9 +199,9 @@ class ExportManager(private val context: Context) {
                 resCtx.getString(R.string.metric_moving_time) to Formatters.formatDurationHms(j.movingTimeMs),
                 resCtx.getString(R.string.metric_stopped_time) to Formatters.formatDurationHms(j.stoppedTimeMs),
                 resCtx.getString(R.string.metric_paused_time) to Formatters.formatDurationHms(j.manualPausedTimeMs),
-                resCtx.getString(R.string.metric_avg_speed_moving) to "${Formatters.formatSpeedKmh(j.averageSpeedMovingKmh)} ${resCtx.getString(R.string.unit_kmh)}",
-                resCtx.getString(R.string.metric_avg_speed_total) to "${Formatters.formatSpeedKmh(j.averageSpeedTotalKmh)} ${resCtx.getString(R.string.unit_kmh)}",
-                resCtx.getString(R.string.metric_max_speed) to "${Formatters.formatSpeedKmh(j.maxSpeedKmh)} ${resCtx.getString(R.string.unit_kmh)}",
+                resCtx.getString(R.string.metric_avg_speed_moving) to "${Formatters.formatSpeedKmh(j.averageSpeedMovingKmh.takeIf { j.totalDistanceMeters > 0.0 && j.movingTimeMs > 1_000L }, unavailable)}${if (j.totalDistanceMeters > 0.0 && j.movingTimeMs > 1_000L) " ${resCtx.getString(R.string.unit_kmh)}" else ""}",
+                resCtx.getString(R.string.metric_avg_speed_total) to "${Formatters.formatSpeedKmh(j.averageSpeedTotalKmh.takeIf { j.totalDistanceMeters > 0.0 && j.totalDurationMs > 1_000L }, unavailable)}${if (j.totalDistanceMeters > 0.0 && j.totalDurationMs > 1_000L) " ${resCtx.getString(R.string.unit_kmh)}" else ""}",
+                resCtx.getString(R.string.metric_max_speed) to "${Formatters.formatSpeedKmh(j.maxSpeedKmh.takeIf { it > 0.0 }, unavailable)}${if (j.maxSpeedKmh > 0.0) " ${resCtx.getString(R.string.unit_kmh)}" else ""}",
                 resCtx.getString(R.string.metric_elevation_gain) to Formatters.formatElevationMeters(j.elevationGainMeters, unavailable),
                 resCtx.getString(R.string.metric_calories) to "${String.format(Locale.US, "%.0f", j.estimatedCaloriesKcal)} ${resCtx.getString(R.string.unit_kcal)}",
                 resCtx.getString(R.string.metric_start_location) to Formatters.formatCoordinates(j.startLatitude, j.startLongitude, unavailable),
@@ -282,6 +282,7 @@ class ExportManager(private val context: Context) {
         val locale = LocaleHelper.resolveLocale(language)
         val j = details.journey
         val validSamples = details.samples.filter { it.isValid }
+        val unavailable = resCtx.getString(R.string.unavailable)
 
         val width = 1080
         val height = 1350
@@ -357,8 +358,8 @@ class ExportManager(private val context: Context) {
             resCtx.getString(R.string.metric_distance) to Formatters.formatDistanceKm(j.totalDistanceMeters),
             resCtx.getString(R.string.metric_total_duration) to Formatters.formatDurationHms(j.totalDurationMs),
             resCtx.getString(R.string.metric_moving_time) to Formatters.formatDurationHms(j.movingTimeMs),
-            resCtx.getString(R.string.metric_avg_speed_moving) to "${Formatters.formatSpeedKmh(j.averageSpeedMovingKmh)} ${resCtx.getString(R.string.unit_kmh)}",
-            resCtx.getString(R.string.metric_max_speed) to "${Formatters.formatSpeedKmh(j.maxSpeedKmh)} ${resCtx.getString(R.string.unit_kmh)}",
+            resCtx.getString(R.string.metric_avg_speed_moving) to "${Formatters.formatSpeedKmh(j.averageSpeedMovingKmh.takeIf { j.totalDistanceMeters > 0.0 && j.movingTimeMs > 1_000L }, unavailable)}",
+            resCtx.getString(R.string.metric_max_speed) to "${Formatters.formatSpeedKmh(j.maxSpeedKmh.takeIf { it > 0.0 }, unavailable)}",
             resCtx.getString(R.string.metric_calories) to "${String.format(Locale.US, "%.0f", j.estimatedCaloriesKcal)} ${resCtx.getString(R.string.unit_kcal)}"
         )
 
@@ -408,8 +409,8 @@ class ExportManager(private val context: Context) {
             appendLine("${resCtx.getString(R.string.metric_distance)}: ${Formatters.formatDistanceKm(journey.totalDistanceMeters)}")
             appendLine("${resCtx.getString(R.string.metric_total_duration)}: ${Formatters.formatDurationHms(journey.totalDurationMs)}")
             appendLine("${resCtx.getString(R.string.metric_moving_time)}: ${Formatters.formatDurationHms(journey.movingTimeMs)}")
-            appendLine("${resCtx.getString(R.string.metric_avg_speed_moving)}: ${Formatters.formatSpeedKmh(journey.averageSpeedMovingKmh)} ${resCtx.getString(R.string.unit_kmh)}")
-            appendLine("${resCtx.getString(R.string.metric_max_speed)}: ${Formatters.formatSpeedKmh(journey.maxSpeedKmh)} ${resCtx.getString(R.string.unit_kmh)}")
+            appendLine("${resCtx.getString(R.string.metric_avg_speed_moving)}: ${Formatters.formatSpeedKmh(journey.averageSpeedMovingKmh.takeIf { journey.totalDistanceMeters > 0.0 && journey.movingTimeMs > 1_000L }, resCtx.getString(R.string.unavailable))}")
+            appendLine("${resCtx.getString(R.string.metric_max_speed)}: ${Formatters.formatSpeedKmh(journey.maxSpeedKmh.takeIf { it > 0.0 }, resCtx.getString(R.string.unavailable))}")
             append("${resCtx.getString(R.string.metric_start_time)}: ${Formatters.formatDateTime(journey.startTimestampMs, locale)}")
         }
     }
