@@ -22,16 +22,26 @@ Smart GPS Tracker is an offline-first Android application for recording real-tim
 - **Localization & Design (`ui/`):** Full Indonesian (`values-in`) and English (`values`) support, Light / Dark / System themes combining Sporty Black-Red, Minimalist, and Liquid Glass surfaces.
 
 ## Build Instructions
+
+Requirements: JDK 17 and Android SDK Platform 36.1 (plus the Android SDK packages required by Gradle).
+
+The repository includes the Gradle Wrapper. Use the wrapper so every environment runs the project's pinned Gradle version:
+
 ```bash
-# Debug build
-gradle :app:assembleDebug
+# Linux / macOS
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
+./gradlew :app:lintDebug
+./gradlew :app:assembleRelease
 
-# Run local JVM & Robolectric test suite
-gradle :app:testDebugUnitTest
-
-# Release build (uses configured signing credentials when provided)
-gradle :app:assembleRelease
+# Windows
+gradlew.bat :app:assembleDebug
+gradlew.bat :app:testDebugUnitTest
+gradlew.bat :app:lintDebug
+gradlew.bat :app:assembleRelease
 ```
+
+The release build requires a valid signing keystore. Keep signing credentials outside version control and provide them through `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD`. Debug APKs are signed with the project debug key.
 
 ## Privacy & Android Platform Notes
 - All journey coordinates, samples, segments, and notes stay strictly on your device. No account, login, analytics, or server upload exists.
