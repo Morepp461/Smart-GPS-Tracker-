@@ -608,6 +608,13 @@ class TrackingCoordinator(
             if (!validation.isValid || recordRouteFix) {
                 repository.insertSample(sampleEntity)
             }
+
+            // Capture the break condition before advancing the previous route timestamp.
+            // Otherwise the timestamp is always compared with itself and the gap is lost.
+            val gapBeforeRouteFix = recordRouteFix && (
+                breakNextRouteSegment ||
+                    lastRecordedRouteTimestampMs?.let { fix.timestampMs - it > ROUTE_GAP_THRESHOLD_MS } == true
+                )
             if (recordRouteFix) {
                 breakNextRouteSegment = false
                 lastRecordedRouteTimestampMs = fix.timestampMs
@@ -618,11 +625,6 @@ class TrackingCoordinator(
             } else {
                 cur.totalDistanceMeters
             }
-
-            val gapBeforeRouteFix = recordRouteFix && (
-                breakNextRouteSegment ||
-                    lastRecordedRouteTimestampMs?.let { fix.timestampMs - it > ROUTE_GAP_THRESHOLD_MS } == true
-                )
             val newRoutePoints = if (recordRouteFix) {
                 if (startLat == null) {
                     startLat = fix.latitude
@@ -809,9 +811,30 @@ class TrackingCoordinator(
         mutex.withLock {
             val cur = _state.value
             if (!cur.isActive) return@withLock
+
+            if (enabled != cur.isLocationEnabled && cur.status == JourneyStatus.TRACKING) {
+                val boundaryTimestampMs = System.currentTimeMillis()
+                cur.journeyId?.let { id ->
+                    // Split the active interval at provider changes so map/export
+                    // and per-mode statistics never infer a route across GPS loss.
+                    repository.switchSegment(
+                        id,
+                        "ACTIVE",
+                        cur.currentMode,
+                        cur.customModeName,
+                        boundaryTimestampMs
+                    )
+                }
+                locationValidator.reset()
+                autoPauseController.reset()
+                lastRawFix = null
+                breakNextRouteSegment = true
+            }
+
             _state.value = cur.copy(
                 isLocationEnabled = enabled,
-                gpsStatus = if (!enabled) GpsStatus.UNAVAILABLE else cur.gpsStatus,
+                gpsStatus = if (!enabled) GpsStatus.UNAVAILABLE else GpsStatus.ACQUIRING,
+                currentSpeedKmh = if (!enabled) 0.0 else cur.currentSpeedKmh,
                 errorMessageResId = if (!enabled) R.string.gps_disabled_error else null
             )
         }
