@@ -59,5 +59,6 @@ Values use a locale-independent decimal point and UTC ISO-8601 timestamps so the
 
 ## Privacy & Android Platform Notes
 - All journey coordinates, samples, segments, and notes stay strictly on your device. No account, login, analytics, or server upload exists.
-- Internet access is used for online map tiles only. GPS tracking, timer, distance calculations, history, and local exports do not depend on internet.
+- Internet access is used for online map tiles only. GPS tracking, adaptive sampling, timer, distance calculations, history, and local exports do not depend on internet.
+- Journey coordinates, samples, segments, and notes are not uploaded. When the online map is visible, the map provider receives requested tile coordinates and normal network metadata, which can reveal the approximate map area being viewed; it does not receive the recorded route samples.
 - Continuous background tracking runs via an Android location Foreground Service. Tracking cannot continue if the device powers off, is force-stopped by the user, location permission is revoked, GPS is disabled, or aggressive OEM battery management (e.g., Infinix/XOS) terminates background services. Android and OEM restrictions cannot be bypassed by the app.
