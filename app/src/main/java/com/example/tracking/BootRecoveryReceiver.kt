@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import com.example.database.SmartGpsDatabase
 import com.example.notification.TrackingNotificationManager
+import com.example.tracking.ActiveTrackingState
 import com.example.settings.SettingsRepository
+import com.example.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -25,6 +27,8 @@ class BootRecoveryReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                // Never leave the previous process's "active" widget snapshot after reboot/update.
+                WidgetUpdater.refreshWidgets(context, ActiveTrackingState())
                 val db = SmartGpsDatabase.getInstance(context)
                 val journeyDao = db.journeyDao()
                 val unfinished = journeyDao.getLatestUnfinishedJourney()
