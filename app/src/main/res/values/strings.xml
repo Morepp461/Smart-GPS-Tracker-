@@ -42,7 +42,6 @@
     <string name="permission_notification_rationale">Notification permission lets the app display your live stopwatch, distance, and quick Pause/Stop controls while tracking in the background.</string>
     <string name="grant_permission">Grant Permission</string>
     <string name="not_now">Not Now</string>
-    <string name="open_app_settings">App Settings</string>
 
     <!-- Home & Active Tracking -->
     <string name="ready_to_track">Ready to Record</string>
@@ -65,7 +64,6 @@
     <string name="confirm_stop_message">Do you want to end and save this journey to your local history?</string>
     <string name="confirm_finish">Finish &amp; Save</string>
     <string name="cancel">Cancel</string>
-    <string name="discard">Discard</string>
 
     <!-- Interrupted Session Recovery -->
     <string name="recovery_title">Interrupted Journey Found</string>
@@ -87,7 +85,6 @@
     <string name="metric_avg_speed_moving">Avg Speed (Moving)</string>
     <string name="metric_avg_speed_total">Avg Speed (Total)</string>
     <string name="metric_max_speed">Maximum Speed</string>
-    <string name="metric_elevation">Elevation</string>
     <string name="metric_elevation_gain">Elevation Gain</string>
     <string name="metric_calories">Estimated Calories</string>
     <string name="calories_disclaimer">Estimated using standard activity values and an assumed 70 kg body weight. Actual calories vary by person; moving time is allocated across active transport segments by segment duration. This is not a medical measurement.</string>
@@ -102,7 +99,6 @@
     <string name="unavailable">Unavailable</string>
 
     <!-- Map -->
-    <string name="live_map">Live Map</string>
     <string name="route_map">Route Map</string>
     <string name="map_offline_notice">Offline map: GPS recording continues. Tap to retry map tiles.</string>
     <string name="map_start_marker">Start</string>
