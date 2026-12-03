@@ -84,7 +84,8 @@ class TrackingService : Service() {
                     promoteToForeground()
                     startLocationAndTimer()
                 } else {
-                    stopSelf()
+                    stopSelf(startId)
+                    return START_NOT_STICKY
                 }
             }
         }
