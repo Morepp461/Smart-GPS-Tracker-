@@ -10,6 +10,7 @@ import com.example.database.JourneyEntity
 import com.example.database.JourneySegmentEntity
 import com.example.database.LocationSampleEntity
 import com.example.distance.DistanceCalculator
+import com.example.distance.JourneyModeStatistics
 import com.example.model.AppLanguage
 import com.example.model.TransportMode
 import kotlinx.coroutines.Dispatchers
@@ -53,10 +54,14 @@ class HistoryStatisticsViewModel(application: Application) : AndroidViewModel(ap
     val filteredJourneys: StateFlow<List<JourneyEntity>> = combine(
         completedJourneys,
         _searchQuery,
-        _filterMode
-    ) { journeys, query, mode ->
+        _filterMode,
+        repository.allSegments
+    ) { journeys, query, mode, segments ->
         journeys.filter { j ->
-            val matchesMode = mode == null || j.transportMode == mode
+            val journeyModes = segments.filter { it.journeyId == j.id && it.segmentType == "ACTIVE" }
+                .map { it.transportMode }.toSet()
+            val matchesMode = mode == null ||
+                (journeyModes.ifEmpty { setOf(j.transportMode) }.contains(mode))
             val q = query.trim()
             val matchesQuery = q.isEmpty() ||
                 j.name.contains(q, ignoreCase = true) ||
@@ -66,7 +71,10 @@ class HistoryStatisticsViewModel(application: Application) : AndroidViewModel(ap
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val aggregateStatistics: StateFlow<AggregateStatistics> = combine(completedJourneys) { (list) ->
+    val aggregateStatistics: StateFlow<AggregateStatistics> = combine(
+        completedJourneys,
+        repository.allSegments
+    ) { list, segments ->
         if (list.isEmpty()) {
             AggregateStatistics()
         } else {
@@ -76,9 +84,7 @@ class HistoryStatisticsViewModel(application: Application) : AndroidViewModel(ap
             val avgMoving = DistanceCalculator.calculateAverageSpeedKmh(totalDist, totalMoving)
             val maxSpd = list.maxOf { it.maxSpeedKmh }
             val cals = list.sumOf { it.estimatedCaloriesKcal }
-            val byModeCount = list.groupingBy { it.transportMode }.eachCount()
-            val byModeDist = list.groupBy { it.transportMode }
-                .mapValues { (_, items) -> items.sumOf { it.totalDistanceMeters } }
+            val modeMetrics = JourneyModeStatistics.calculate(list, segments)
             AggregateStatistics(
                 journeyCount = list.size,
                 totalDistanceMeters = totalDist,
@@ -87,8 +93,8 @@ class HistoryStatisticsViewModel(application: Application) : AndroidViewModel(ap
                 averageSpeedMovingKmh = avgMoving,
                 fastestMaxSpeedKmh = maxSpd,
                 totalCaloriesKcal = cals,
-                countByMode = byModeCount,
-                distanceByMode = byModeDist
+                countByMode = modeMetrics.countByMode,
+                distanceByMode = modeMetrics.distanceByMode
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AggregateStatistics())
