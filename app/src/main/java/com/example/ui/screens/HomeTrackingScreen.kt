@@ -491,8 +491,13 @@ fun HomeTrackingScreen(
                     )
                     MetricStatTile(
                         label = stringResource(R.string.metric_avg_speed),
-                        value = Formatters.formatSpeedKmh(trackingState.averageSpeedMovingKmh),
-                        unit = unitKmh,
+                        value = Formatters.formatSpeedKmh(
+                            trackingState.averageSpeedMovingKmh.takeIf {
+                                trackingState.totalDistanceMeters > 0.0 && trackingState.movingTimeMs > 1_000L
+                            },
+                            unavailable
+                        ),
+                        unit = if (trackingState.totalDistanceMeters > 0.0 && trackingState.movingTimeMs > 1_000L) unitKmh else null,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -503,8 +508,8 @@ fun HomeTrackingScreen(
                 ) {
                     MetricStatTile(
                         label = stringResource(R.string.metric_max_speed),
-                        value = Formatters.formatSpeedKmh(trackingState.maxSpeedKmh),
-                        unit = unitKmh,
+                        value = Formatters.formatSpeedKmh(trackingState.maxSpeedKmh.takeIf { it > 0.0 }, unavailable),
+                        unit = if (trackingState.maxSpeedKmh > 0.0) unitKmh else null,
                         modifier = Modifier.weight(1f)
                     )
                     MetricStatTile(
