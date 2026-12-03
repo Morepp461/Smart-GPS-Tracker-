@@ -225,18 +225,20 @@ private fun comparisonSegmentSummary(
     segments: List<JourneySegmentEntity>,
     fallbackMode: String
 ): String {
-    val activeModes = segments
+    val activeSegments = segments
         .filter { it.segmentType == "ACTIVE" }
         .sortedBy { it.startTimestampMs }
-        .map { segment ->
-            if (segment.transportMode == TransportMode.OTHER && !segment.customModeName.isNullOrBlank()) {
-                segment.customModeName
-            } else {
-                stringResource(segment.transportMode.labelResId)
-            }
+    val collapsed = mutableListOf<String>()
+    for (segment in activeSegments) {
+        val modeLabel = if (
+            segment.transportMode == TransportMode.OTHER &&
+            !segment.customModeName.isNullOrBlank()
+        ) {
+            segment.customModeName
+        } else {
+            stringResource(segment.transportMode.labelResId)
         }
-    val collapsed = activeModes.fold(emptyList<String>()) { result, mode ->
-        if (result.lastOrNull() == mode) result else result + mode
+        if (collapsed.lastOrNull() != modeLabel) collapsed.add(modeLabel)
     }
     return collapsed.takeIf { it.isNotEmpty() }?.joinToString(" → ") ?: fallbackMode
 }
