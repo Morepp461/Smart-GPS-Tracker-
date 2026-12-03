@@ -38,6 +38,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +65,7 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
+import kotlin.math.ceil
 import kotlin.math.max
 
 /**
@@ -91,9 +95,11 @@ fun RouteMapView(
     currentLon: Double? = null
 ) {
     val context = LocalContext.current
-    val isOnline = remember(points.size, isLiveTracking) {
+    var connectivityRevision by remember { mutableIntStateOf(0) }
+    val isOnline = remember(points.size, isLiveTracking, connectivityRevision) {
         DefaultMapConnectivityChecker.isOnline(context)
     }
+    val displayPoints = remember(points) { simplifyRoutePoints(points) }
     var recenterTrigger by remember { mutableIntStateOf(0) }
     var osmFailed by remember { mutableStateOf(false) }
 
@@ -106,7 +112,7 @@ fun RouteMapView(
     ) {
         if (isOnline && !osmFailed) {
             OsmMapContainer(
-                points = points,
+                points = displayPoints,
                 isLiveTracking = isLiveTracking,
                 currentLat = currentLat,
                 currentLon = currentLon,
@@ -116,7 +122,7 @@ fun RouteMapView(
             )
         } else {
             OfflineVectorRouteMap(
-                points = points,
+                points = displayPoints,
                 isLiveTracking = isLiveTracking,
                 currentLat = currentLat,
                 currentLon = currentLon,
@@ -124,28 +130,30 @@ fun RouteMapView(
             )
         }
 
-        // Required attribution for OpenStreetMap data and tile requests.
-        Text(
-            text = "© OpenStreetMap contributors",
-            color = Color.White,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(6.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(Color.Black.copy(alpha = 0.68f))
-                .clickable {
-                    runCatching {
-                        context.startActivity(
-                            Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse("https://www.openstreetmap.org/copyright")
+        // Required attribution only when OpenStreetMap tiles are actually displayed.
+        if (isOnline && !osmFailed) {
+            Text(
+                text = "© OpenStreetMap contributors",
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = 0.68f))
+                    .clickable {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://www.openstreetmap.org/copyright")
+                                )
                             )
-                        )
+                        }
                     }
-                }
-                .padding(horizontal = 7.dp, vertical = 4.dp)
-        )
+                    .padding(horizontal = 7.dp, vertical = 4.dp)
+            )
+        }
 
         // Offline notice pill (never blocks GPS tracking)
         if (!isOnline || osmFailed) {
@@ -155,6 +163,11 @@ fun RouteMapView(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(10.dp)
+                    .clickable {
+                        connectivityRevision++
+                        osmFailed = false
+                        recenterTrigger++
+                    }
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -177,7 +190,9 @@ fun RouteMapView(
         }
 
         // Recenter button when points exist
-        if (points.isNotEmpty() || (currentLat != null && currentLon != null)) {
+        if (isOnline && !osmFailed &&
+            (displayPoints.isNotEmpty() || (currentLat != null && currentLon != null))
+        ) {
             FilledTonalIconButton(
                 onClick = { recenterTrigger++ },
                 modifier = Modifier
@@ -227,10 +242,30 @@ private fun OsmMapContainer(
         return
     }
 
-    DisposableEffect(mapView) {
-        mapView.onResume()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(mapView, lifecycleOwner) {
+        var resumed = false
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> if (!resumed) {
+                    mapView.onResume()
+                    resumed = true
+                }
+                Lifecycle.Event.ON_PAUSE -> if (resumed) {
+                    mapView.onPause()
+                    resumed = false
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && !resumed) {
+            mapView.onResume()
+            resumed = true
+        }
         onDispose {
-            mapView.onPause()
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            if (resumed) mapView.onPause()
             mapView.onDetach()
         }
     }
@@ -238,86 +273,124 @@ private fun OsmMapContainer(
     AndroidView(
         factory = { mapView },
         update = { mv ->
-            mv.overlays.clear()
-            val geoPoints = points.map { GeoPoint(it.latitude, it.longitude) }
+            val previous = mv.tag as? MapViewRenderState
+            val pointsChanged = previous == null || previous.points !== points
+            val locationChanged = previous == null ||
+                previous.currentLat != currentLat || previous.currentLon != currentLon
+            val labelsChanged = previous == null ||
+                previous.startLabel != startLabel || previous.endLabel != endLabel
+            val liveChanged = previous == null || previous.isLiveTracking != isLiveTracking
+            val recenterChanged = previous == null || previous.recenterTrigger != recenterTrigger
+            val overlaysChanged = pointsChanged || locationChanged || labelsChanged
+            val cameraChanged = pointsChanged || locationChanged || liveChanged || recenterChanged
 
-            val routeLines = mutableListOf<MutableList<GeoPoint>>()
-            points.forEachIndexed { index, point ->
-                if (index == 0 || point.isGapBefore) routeLines.add(mutableListOf())
-                routeLines.last().add(geoPoints[index])
-            }
-            routeLines.filter { it.size >= 2 }.forEach { linePoints ->
-                val polyline = Polyline(mv).apply {
-                    setPoints(linePoints)
-                    outlinePaint.color = AndroidColor.parseColor("#E53935")
-                    outlinePaint.strokeWidth = 10f
-                    outlinePaint.strokeCap = AndroidPaint.Cap.ROUND
-                    outlinePaint.strokeJoin = AndroidPaint.Join.ROUND
-                }
-                mv.overlays.add(polyline)
+            val geoPoints = if (overlaysChanged || cameraChanged) {
+                points.map { GeoPoint(it.latitude, it.longitude) }
+            } else {
+                emptyList()
             }
 
-            if (geoPoints.isNotEmpty()) {
-                val startMarker = Marker(mv).apply {
-                    position = geoPoints.first()
-                    title = startLabel
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            if (overlaysChanged) {
+                mv.overlays.clear()
+                val routeLines = mutableListOf<MutableList<GeoPoint>>()
+                points.forEachIndexed { index, point ->
+                    if (index == 0 || point.isGapBefore) routeLines.add(mutableListOf())
+                    routeLines.last().add(geoPoints[index])
                 }
-                mv.overlays.add(startMarker)
-
-                val latestPoint = geoPoints.last()
-                val endMarker = Marker(mv).apply {
-                    position = latestPoint
-                    title = endLabel
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                }
-                mv.overlays.add(endMarker)
-            } else if (currentLat != null && currentLon != null) {
-                val currentMarker = Marker(mv).apply {
-                    position = GeoPoint(currentLat, currentLon)
-                    title = endLabel
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                }
-                mv.overlays.add(currentMarker)
-            }
-
-            if (isLiveTracking) {
-                val target = geoPoints.lastOrNull()
-                    ?: if (currentLat != null && currentLon != null) GeoPoint(currentLat, currentLon) else null
-                if (target != null) {
-                    mv.controller.animateTo(target)
-                    if (mv.zoomLevelDouble < 15.0) mv.controller.setZoom(16.5)
-                }
-            } else if (geoPoints.size >= 2) {
-                runCatching {
-                    val bbox = BoundingBox.fromGeoPointsSafe(geoPoints)
-                    mv.post {
-                        runCatching { mv.zoomToBoundingBox(bbox, true, 64) }
+                routeLines.filter { it.size >= 2 }.forEach { linePoints ->
+                    val polyline = Polyline(mv).apply {
+                        setPoints(linePoints)
+                        outlinePaint.color = AndroidColor.parseColor("#E53935")
+                        outlinePaint.strokeWidth = 10f
+                        outlinePaint.strokeCap = AndroidPaint.Cap.ROUND
+                        outlinePaint.strokeJoin = AndroidPaint.Join.ROUND
                     }
+                    mv.overlays.add(polyline)
                 }
-            } else if (geoPoints.size == 1) {
-                mv.controller.setCenter(geoPoints.first())
-                mv.controller.setZoom(16.5)
+
+                if (geoPoints.isNotEmpty()) {
+                    val startMarker = Marker(mv).apply {
+                        position = geoPoints.first()
+                        title = startLabel
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    }
+                    mv.overlays.add(startMarker)
+
+                    val endMarker = Marker(mv).apply {
+                        position = geoPoints.last()
+                        title = endLabel
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    }
+                    mv.overlays.add(endMarker)
+                } else if (currentLat != null && currentLon != null) {
+                    val currentMarker = Marker(mv).apply {
+                        position = GeoPoint(currentLat, currentLon)
+                        title = endLabel
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    }
+                    mv.overlays.add(currentMarker)
+                }
             }
 
-            // Explicit recenter trigger handled through tag check
-            if (recenterTrigger > 0) {
-                if (!isLiveTracking && geoPoints.size >= 2) {
-                    runCatching {
-                        val bbox = BoundingBox.fromGeoPointsSafe(geoPoints)
-                        mv.zoomToBoundingBox(bbox, true, 64)
-                    }
-                } else {
+            if (cameraChanged) {
+                if (isLiveTracking) {
                     val target = geoPoints.lastOrNull()
                         ?: if (currentLat != null && currentLon != null) GeoPoint(currentLat, currentLon) else null
-                    target?.let { mv.controller.animateTo(it) }
+                    if (target != null) {
+                        mv.controller.animateTo(target)
+                        if (mv.zoomLevelDouble < 15.0) mv.controller.setZoom(16.5)
+                    }
+                } else if (geoPoints.size >= 2) {
+                    runCatching {
+                        val bbox = BoundingBox.fromGeoPointsSafe(geoPoints)
+                        mv.post { runCatching { mv.zoomToBoundingBox(bbox, true, 64) } }
+                    }
+                } else if (geoPoints.size == 1) {
+                    mv.controller.setCenter(geoPoints.first())
+                    mv.controller.setZoom(16.5)
                 }
             }
 
-            mv.invalidate()
+            mv.tag = MapViewRenderState(
+                points = points,
+                currentLat = currentLat,
+                currentLon = currentLon,
+                isLiveTracking = isLiveTracking,
+                recenterTrigger = recenterTrigger,
+                startLabel = startLabel,
+                endLabel = endLabel
+            )
+            if (overlaysChanged || cameraChanged) mv.invalidate()
         },
         modifier = modifier
     )
+}
+
+private data class MapViewRenderState(
+    val points: List<RoutePoint>,
+    val currentLat: Double?,
+    val currentLon: Double?,
+    val isLiveTracking: Boolean,
+    val recenterTrigger: Int,
+    val startLabel: String,
+    val endLabel: String
+)
+
+private fun simplifyRoutePoints(
+    points: List<RoutePoint>,
+    maxPoints: Int = 2_500
+): List<RoutePoint> {
+    if (points.size <= maxPoints) return points
+    val stride = ceil(points.size.toDouble() / maxPoints).toInt().coerceAtLeast(1)
+    return buildList {
+        points.forEachIndexed { index, point ->
+            val isGapBoundary = point.isGapBefore ||
+                (index < points.lastIndex && points[index + 1].isGapBefore)
+            if (index == 0 || index == points.lastIndex || index % stride == 0 || isGapBoundary) {
+                add(point)
+            }
+        }
+    }
 }
 
 @Composable
