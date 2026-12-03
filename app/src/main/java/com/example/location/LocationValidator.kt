@@ -36,11 +36,6 @@ class LocationValidator {
         recentSpeedsKmh.clear()
     }
 
-    fun restoreLastValidFix(fix: RawGpsFix?) {
-        lastAcceptedFix = fix
-        recentSpeedsKmh.clear()
-    }
-
     fun validate(
         fix: RawGpsFix,
         mode: TransportMode,
