@@ -26,7 +26,6 @@ class SettingsRepository(private val context: Context) {
         val GPS_PROFILE = stringPreferencesKey("gps_profile")
         val AUTO_PAUSE = booleanPreferencesKey("auto_pause_enabled")
         val AUTO_RESUME = booleanPreferencesKey("auto_resume_enabled")
-        val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val TTS_ENABLED = booleanPreferencesKey("tts_enabled")
         val TTS_LANGUAGE = stringPreferencesKey("tts_language")
         val TTS_SPEAK_DURATION = booleanPreferencesKey("tts_speak_duration")
@@ -47,7 +46,6 @@ class SettingsRepository(private val context: Context) {
                 ?: GpsProfile.BALANCED,
             autoPauseEnabled = prefs[Keys.AUTO_PAUSE] ?: true,
             autoResumeEnabled = prefs[Keys.AUTO_RESUME] ?: true,
-            notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
             ttsEnabled = prefs[Keys.TTS_ENABLED] ?: false,
             ttsLanguage = prefs[Keys.TTS_LANGUAGE]?.let { runCatching { TtsLanguage.valueOf(it) }.getOrNull() }
                 ?: TtsLanguage.INDONESIAN,
@@ -81,10 +79,6 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAutoResumeEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AUTO_RESUME] = enabled }
-    }
-
-    suspend fun setNotificationsEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.NOTIFICATIONS_ENABLED] = enabled }
     }
 
     suspend fun setTtsEnabled(enabled: Boolean) {
