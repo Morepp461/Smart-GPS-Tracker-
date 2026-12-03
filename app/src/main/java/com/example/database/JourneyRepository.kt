@@ -11,6 +11,35 @@ data class JourneyDetails(
     val segments: List<JourneySegmentEntity>
 )
 
+/** Valid route samples exclude fixes captured while a manual or automatic pause was active. */
+fun JourneyDetails.recordedRouteSamples(): List<LocationSampleEntity> {
+    val pausedSegments = segments.filter {
+        it.segmentType == "PAUSED_MANUAL" || it.segmentType == "PAUSED_AUTO"
+    }
+    return samples.filter { sample ->
+        sample.isValid && pausedSegments.none { paused ->
+            sample.timestampMs > paused.startTimestampMs &&
+                sample.timestampMs < (paused.endTimestampMs ?: Long.MAX_VALUE)
+        }
+    }
+}
+
+/** True when the map/export must start a new polyline instead of drawing an inferred route. */
+fun JourneyDetails.hasRouteGapBefore(
+    current: LocationSampleEntity,
+    previous: LocationSampleEntity?
+): Boolean {
+    if (previous == null) return false
+    if (current.timestampMs - previous.timestampMs > ROUTE_GAP_THRESHOLD_MS) return true
+    return segments.any { segment ->
+        (segment.segmentType == "PAUSED_MANUAL" || segment.segmentType == "PAUSED_AUTO") &&
+            segment.startTimestampMs >= previous.timestampMs &&
+            (segment.endTimestampMs ?: Long.MAX_VALUE) <= current.timestampMs
+    }
+}
+
+private const val ROUTE_GAP_THRESHOLD_MS = 30_000L
+
 class JourneyRepository(
     private val database: SmartGpsDatabase
 ) {
