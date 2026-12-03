@@ -721,6 +721,7 @@ class TrackingCoordinator(
             )
 
             if (autoAction != AutoPauseAction.NONE) {
+                persistCurrentJourney(updatedStatus, null)
                 updateNotificationNow()
                 WidgetUpdater.refreshWidgets(appContext, _state.value)
             }
@@ -787,6 +788,7 @@ class TrackingCoordinator(
                         repository.switchSegment(id, "PAUSED_AUTO", cur.currentMode, cur.customModeName, nowMs)
                     }
                     _state.value = _state.value.copy(status = JourneyStatus.PAUSED_AUTO, currentSpeedKmh = 0.0)
+                    persistCurrentJourney(JourneyStatus.PAUSED_AUTO, null)
                     updateNotificationNow()
                     WidgetUpdater.refreshWidgets(appContext, _state.value)
                 }
