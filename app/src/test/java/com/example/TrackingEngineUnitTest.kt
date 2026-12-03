@@ -2,6 +2,7 @@ package com.example
 
 import com.example.distance.DistanceCalculator
 import com.example.location.LocationValidator
+import com.example.location.LocationSamplingPolicy
 import com.example.location.RawGpsFix
 import com.example.model.GpsProfile
 import com.example.model.JourneyStatus
@@ -130,6 +131,19 @@ class TrackingEngineUnitTest {
         assertEquals(18_000L, snapshot.autoPausedTimeMs)
         assertEquals(18_000L, snapshot.stoppedTimeMs)
         assertEquals(40_000L, snapshot.totalDurationMs)
+    }
+
+    @Test
+    fun `adaptive sampling reduces stationary GPS request rate for both profiles`() {
+        val balancedMoving = LocationSamplingPolicy.config(GpsProfile.BALANCED, isMoving = true)
+        val balancedStationary = LocationSamplingPolicy.config(GpsProfile.BALANCED, isMoving = false)
+        val highMoving = LocationSamplingPolicy.config(GpsProfile.HIGH_ACCURACY, isMoving = true)
+        val highStationary = LocationSamplingPolicy.config(GpsProfile.HIGH_ACCURACY, isMoving = false)
+
+        assertTrue(balancedStationary.intervalMs > balancedMoving.intervalMs)
+        assertTrue(highStationary.intervalMs > highMoving.intervalMs)
+        assertTrue(balancedStationary.maxUpdateDelayMs > balancedMoving.maxUpdateDelayMs)
+        assertTrue(highStationary.maxUpdateDelayMs > highMoving.maxUpdateDelayMs)
     }
 
     @Test
