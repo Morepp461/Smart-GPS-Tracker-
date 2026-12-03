@@ -1021,35 +1021,37 @@ Satu task baru boleh ditandai DONE apabila:
 
 # 8. Release acceptance checklist
 
-Rilis pertama belum boleh disebut production-ready sampai semua poin berikut terpenuhi:
+Rilis pertama belum boleh disebut production-ready sampai semua poin berikut terpenuhi.
 
-- [ ] Semua fitur wajib PRD tersedia dan berfungsi.
-- [ ] Semua delapan moda perjalanan tersedia.
-- [ ] Multi-mode journey bekerja dan statistik berdasarkan segmen.
-- [ ] GPS filtering mencegah lonjakan jarak palsu.
-- [ ] Precise/approximate permission ditangani dengan benar.
-- [ ] GPS offline tracking berjalan tanpa internet.
-- [ ] Stopwatch dan empat kategori waktu konsisten.
-- [ ] Auto Pause/Resume stabil.
-- [ ] Background Foreground Service teruji.
-- [ ] Notification update dan actions teruji.
-- [ ] TTS Indonesia/English teruji.
-- [ ] Recovery sesi terputus teruji.
-- [ ] Database migration aman.
-- [ ] Local-only backup policy diverifikasi.
-- [ ] History, notes, rename, delete, compare berfungsi.
-- [ ] Statistics, graph, elevation, calories estimate konsisten.
-- [ ] GPX, CSV, PDF, Share Image valid.
-- [ ] Small dan Large widget teruji.
-- [ ] Light, Dark, System berfungsi.
-- [ ] Indonesian dan English lengkap.
-- [ ] Tidak ada lokasi yang dikirim ke server.
-- [ ] Build reproducible dari clean clone.
-- [ ] CI build/test lulus.
+Status: [x] terverifikasi otomatis / [~] sudah diimplementasikan tetapi belum lolos QA perangkat fisik / [ ] belum selesai atau belum diverifikasi.
+
+- [~] Semua fitur wajib PRD tersedia dan berfungsi; implementasi inti tersedia, final device QA masih pending.
+- [~] Semua delapan moda perjalanan tersedia.
+- [~] Multi-mode journey bekerja dan statistik berdasarkan segmen.
+- [~] GPS filtering mencegah lonjakan jarak palsu; perlu uji GPS nyata.
+- [~] Precise/approximate permission ditangani dengan benar.
+- [~] GPS offline tracking berjalan melalui foreground service; perlu uji screen-off dan OEM battery management.
+- [~] Stopwatch dan empat kategori waktu konsisten.
+- [~] Auto Pause/Resume stabil; multi-sample freshness guard dan timer persistence sudah diperbaiki, perlu uji lapangan.
+- [~] Background Foreground Service tersedia; perlu uji perangkat fisik.
+- [~] Notification update dan actions diimplementasikan; perlu uji permission/channel dan action di perangkat.
+- [~] TTS Indonesia/English diimplementasikan; pause policy, mute, DND, audio usage, dan phone-call suppression diperkuat, perlu uji engine nyata.
+- [~] Recovery sesi terputus memiliki UI preflight; perlu uji process death/reboot.
+- [~] Database memakai schema version 1, schema export, foreign keys, dan tanpa destructive fallback; belum ada migrasi legacy yang perlu dijalankan.
+- [~] Local-only backup policy dikonfigurasi dengan backup dinonaktifkan; perlu verifikasi pada perangkat.
+- [~] History, notes, rename, delete, compare tersedia; perlu regression QA.
+- [~] Statistics, graph, elevation, calories estimate tersedia; perlu regression QA.
+- [~] GPX, CSV, PDF, Share Image tersedia; PDF instrumentation test masih menunggu CI emulator.
+- [~] Small dan Large widget tersedia; perlu uji launcher perangkat.
+- [~] Light, Dark, System tersedia; perlu visual QA.
+- [~] Indonesian dan English resource keys seimbang (180 string key per locale); perlu proofreading UI.
+- [~] Journey GPS samples, route, dan notes tidak diunggah. Permintaan tile OpenStreetMap tetap mengirim koordinat tile dan metadata jaringan yang dapat mengungkap perkiraan area peta.
+- [ ] Build reproducible dari clean clone pada commit final.
+- [ ] CI build/test lulus pada commit final.
 - [ ] Release APK dapat diinstal.
-- [ ] Signing dan package identity benar.
+- [ ] Signing dan package identity final disetujui owner.
 - [ ] Device QA report tersedia.
-- [ ] README dan known limitations diperbarui.
+- [x] README dan known limitations diperbarui.
 
 ---
 
@@ -1221,3 +1223,37 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 - [ ] Build a signed release only with valid owner-controlled release signing credentials.
 
 **Current status remains: IMPLEMENTATION IN PROGRESS — AUTOMATED AND DEVICE VALIDATION REQUIRED.**
+
+
+---
+
+# 16. Execution checkpoint — 2026-12-04
+
+## Source of truth
+- PRD utama tetap menjadi source of truth: `public/assets/aistudio/Smart_GPS_Tracker_PRD_06ce8e98.md`.
+- File PRD di repo sudah dibandingkan dengan upload sumber proyek `Smart_GPS_Tracker_PRD.md`; isinya identik. PRD tidak diubah.
+- `point.md` adalah backlog dan acceptance tracker. Status checklist di Section 8 memakai [x] untuk terverifikasi, [~] untuk sudah diimplementasikan tetapi belum lolos device QA, dan [ ] untuk belum selesai.
+
+## Implementasi terbaru pada branch `fix/prd-aligned-hardening`
+- Auto Pause memakai minimal tiga sampel stationary yang masih segar; stale GPS sample tidak dapat memicu pause. Auto-pause checkpoint disimpan setelah timer snapshot diperbarui.
+- Notification permission banner tetap tersedia saat tracking aktif jika izin/channel dimatikan. Recovery action dinonaktifkan sampai precise location dan GPS siap.
+- Notification action pause/resume/stop/profile-refresh memastikan tracking service kembali berada di foreground sebelum diproses.
+- Map lifecycle OSMDroid mengikuti lifecycle Compose; redraw yang tidak perlu dikurangi, rute panjang disederhanakan untuk display, dan fallback offline memiliki aksi retry.
+- TTS menggunakan navigation-guidance audio attributes, tidak mengumumkan saat media volume mute, saat panggilan aktif, atau ketika Android mengungkap DND aktif. Preferensi `ttsSpeakOnPause` berlaku untuk manual dan auto pause. Aplikasi tidak meminta izin untuk melewati DND.
+- Launcher icon raster lama diganti dengan vector adaptive icon, fallback vector untuk Android lama, dan monochrome icon Android 13+.
+- Dependency template Firebase/Secrets/cloud yang tidak digunakan dihapus. Kotlin Serialization dipertahankan karena dipakai typed navigation.
+- Resource string tidak terpakai dibersihkan; kedua locale memiliki 180 string key yang seimbang.
+- README menjelaskan schema Room version 1, backup policy, TTS audio behavior, icon resources, dan signing alias.
+
+## Verification
+- Commit sebelumnya telah melewati 31 unit/Robolectric tests, lint, dan assembleDebug. Lint menghasilkan 78 warning non-blocking, terutama KTX style suggestions dan rekomendasi versi dependency/toolchain.
+- Dua TTS policy tests baru dan MainActivity Compose startup smoke test sudah ditambahkan; hasilnya menunggu CI final.
+- PDF instrumentation sebelumnya tidak dapat boot karena hosted runner tidak menyediakan KVM. Workflow sekarang menggunakan emulator API 30 x86 dengan TCG software emulation dan timeout lebih panjang.
+- CI final untuk commit terbaru masih harus dinyatakan lulus sebelum checklist build/test ditandai selesai.
+- APK yang dihasilkan sebelum perubahan TTS/service dan smoke test bukan artefak final; gunakan artefak dari CI final.
+
+## Remaining acceptance gates
+1. CI final: unit/Robolectric, lint, assembleDebug, dan PDF instrumentation pada emulator TCG.
+2. QA perangkat fisik: GPS accuracy/drift, screen-off tracking, OEM battery restriction, notification actions/permission, TTS Indonesian/English, mute/DND/call suppression, auto/manual pause-resume, process death/reboot recovery, widgets, serta GPX/CSV/PDF/share.
+3. Owner menetapkan applicationId final dan menyediakan release keystore beserta credentials. Tidak ada package identity atau signing key yang ditebak.
+4. Jangan merge ke `main` sebelum CI final dan acceptance QA yang diwajibkan selesai.
