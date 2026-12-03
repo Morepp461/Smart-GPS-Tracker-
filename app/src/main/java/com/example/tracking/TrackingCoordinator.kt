@@ -594,10 +594,8 @@ class TrackingCoordinator(
                     timer.resume()
                     updatedStatus = JourneyStatus.TRACKING
                     repository.switchSegment(journeyId, "ACTIVE", cur.currentMode, cur.customModeName, fix.timestampMs)
-                    // Re-anchor on the resume fix and discard the distance across the paused interval.
-                    locationValidator.reset()
-                    locationValidator.validate(fix, cur.currentMode, currentPreferences.gpsProfile)
-                    validation = validation.copy(distanceAddedMeters = 0.0)
+                    // The validator was reset when auto-pause began. Keep the
+                    // distance between confirmed post-pause movement fixes.
                     breakNextRouteSegment = true
                 }
                 AutoPauseAction.NONE -> Unit
