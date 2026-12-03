@@ -1157,7 +1157,9 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 - Added unit/Robolectric tests for multi-mode calories, mode aggregates, future timestamps, PDF generation, and journey delete cascade.
 - Added Android CI for JDK/SDK setup, Gradle Wrapper generation, Room schema snapshot persistence, unit/Robolectric tests, lint, debug APK build, and artifact upload.
 
-**Latest source update:** service wake-lock renewal is implemented.  
+**Latest source update:** service wake-lock renewal is implemented; a shared development-only debug keystore is now committed for consistent debug APK updates.  
+**Latest CI finding:** compilation passed after lifecycle imports were added. Robolectric tests then failed because API 36 requires Java 21, so CI has been moved to JDK 21. The debug build also found the repository's expected `debug.keystore` missing; a shared development-only key has now been added. The next CI run must verify tests, lint, APK and wrapper/schema generation.  
+
 **Latest CI finding:** Kotlin compilation reported missing imports for the lifecycle resume effect; imports have now been added. The next CI run must confirm the fix before test/build status can advance.
 
 ## Verification status
