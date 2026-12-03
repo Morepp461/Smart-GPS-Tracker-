@@ -24,7 +24,6 @@ class MainTrackingViewModel(application: Application) : AndroidViewModel(applica
     private val coordinator = app.trackingCoordinator
     private val settings = app.settingsRepository
     private val tts = app.ttsManager
-    private val repository = app.journeyRepository
 
     val preferences: StateFlow<UserPreferences> = settings.preferencesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserPreferences())
@@ -119,7 +118,7 @@ class MainTrackingViewModel(application: Application) : AndroidViewModel(applica
     fun testTtsVoice(language: TtsLanguage): Boolean = tts.testVoice(language)
 
     fun deleteAllData() {
-        viewModelScope.launch { repository.deleteAllData() }
+        viewModelScope.launch { coordinator.deleteAllDataSafely() }
     }
 
     fun hasLocationPermission(): Boolean = coordinator.locationTracker.hasLocationPermission()
