@@ -700,6 +700,8 @@ class TrackingCoordinator(
                 )
                 if (tickAuto == AutoPauseAction.TRIGGER_AUTO_PAUSE) {
                     timer.pauseAuto()
+                    locationTracker.setMovingState(false)
+                    breakNextRouteSegment = true
                     cur.journeyId?.let { id ->
                         repository.switchSegment(id, "PAUSED_AUTO", cur.currentMode, cur.customModeName, nowMs)
                     }
