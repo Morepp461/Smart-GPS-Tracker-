@@ -1,6 +1,7 @@
 package com.example.distance
 
 import com.example.database.LocationSampleEntity
+import com.example.database.JourneySegmentEntity
 import com.example.model.TransportMode
 import kotlin.math.asin
 import kotlin.math.cos
@@ -56,6 +57,35 @@ object DistanceCalculator {
         if (movingTimeMs <= 0L || distanceMeters <= 5.0) return 0.0
         val hours = movingTimeMs / 3_600_000.0
         return (mode.metValue * assumedWeightKg * hours).coerceAtLeast(0.0)
+    }
+
+    /**
+     * Estimates energy by active transport segment. Moving time is distributed
+     * across active segments by their recorded duration; paused segments are excluded.
+     * This is an estimate, not a measured calorie value.
+     */
+    fun estimateCaloriesBySegments(
+        segments: List<JourneySegmentEntity>,
+        movingTimeMs: Long,
+        distanceMeters: Double,
+        asOfTimestampMs: Long,
+        assumedWeightKg: Double = 70.0
+    ): Double {
+        if (movingTimeMs <= 0L || distanceMeters <= 5.0 || assumedWeightKg <= 0.0) return 0.0
+
+        val activeSegments = segments.filter { it.segmentType == "ACTIVE" }
+        val durations = activeSegments.map { segment ->
+            ((segment.endTimestampMs ?: asOfTimestampMs) - segment.startTimestampMs).coerceAtLeast(0L)
+        }
+        val totalActiveDuration = durations.sum()
+        if (totalActiveDuration <= 0L) return 0.0
+
+        return activeSegments.zip(durations).sumOf { (segment, segmentDurationMs) ->
+            val allocatedMovingMs = movingTimeMs.toDouble() *
+                segmentDurationMs.toDouble() / totalActiveDuration.toDouble()
+            segment.transportMode.metValue * assumedWeightKg *
+                (allocatedMovingMs / 3_600_000.0)
+        }.coerceAtLeast(0.0)
     }
 
     fun computeElevationStats(samples: List<LocationSampleEntity>): ElevationStats? {
