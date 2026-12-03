@@ -13,6 +13,8 @@ import com.example.model.TransportMode
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -44,6 +46,45 @@ class DatabaseAndExportRobolectricTest {
     @After
     fun teardown() {
         db.close()
+    }
+
+    @Test
+    fun `GPX route splits after auto pause and excludes paused location samples`() = runTest {
+        val startMs = 1_700_100_000_000L
+        val id = repository.createJourney("Paused Route", TransportMode.WALKING, null, startMs)
+        repository.switchSegment(id, "PAUSED_AUTO", TransportMode.WALKING, null, startMs + 60_000L)
+        repository.insertSample(
+            LocationSampleEntity(
+                journeyId = id,
+                latitude = -6.2100,
+                longitude = 106.8200,
+                timestampMs = startMs + 120_000L,
+                horizontalAccuracyMeters = 8f,
+                isValid = true
+            )
+        )
+        repository.switchSegment(id, "ACTIVE", TransportMode.WALKING, null, startMs + 180_000L)
+        repository.insertSample(
+            LocationSampleEntity(
+                journeyId = id,
+                latitude = -6.2200,
+                longitude = 106.8300,
+                timestampMs = startMs + 240_000L,
+                horizontalAccuracyMeters = 8f,
+                isValid = true
+            )
+        )
+        repository.closeOpenSegments(id, startMs + 300_000L)
+
+        val details = repository.getJourneyDetails(id)!!
+        val routeSamples = details.recordedRouteSamples()
+        assertEquals(1, routeSamples.size)
+        assertEquals(startMs + 240_000L, routeSamples.single().timestampMs)
+
+        val gpx = exportManager.buildGpxString(details)
+        assertEquals(1, Regex("<trkseg>").findAll(gpx).count())
+        assertFalse(gpx.contains("106.82"))
+        assertTrue(gpx.contains("106.83"))
     }
 
     @Test
