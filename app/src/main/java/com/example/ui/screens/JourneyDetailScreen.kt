@@ -405,7 +405,13 @@ fun JourneyDetailScreen(
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(Modifier.width(8.dp))
-                                        Text("$modeName (${seg.segmentType})", style = MaterialTheme.typography.bodyMedium)
+                                        val segmentLabel = when (seg.segmentType) {
+                                    "ACTIVE" -> stringResource(R.string.segment_active)
+                                    "PAUSED_MANUAL" -> stringResource(R.string.segment_paused_manual)
+                                    "PAUSED_AUTO" -> stringResource(R.string.segment_paused_auto)
+                                    else -> seg.segmentType
+                                }
+                                Text("$modeName ($segmentLabel)", style = MaterialTheme.typography.bodyMedium)
                                     }
                                     val startT = Formatters.formatTimeOnly(seg.startTimestampMs, locale)
                                     val endT = seg.endTimestampMs?.let { Formatters.formatTimeOnly(it, locale) } ?: "-"
