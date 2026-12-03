@@ -146,6 +146,31 @@ class TrackingEngineUnitTest {
     }
 
     @Test
+    fun `location validator filters drift beyond accuracy radius when GNSS speed remains stationary`() {
+        val validator = LocationValidator()
+        val first = RawGpsFix(
+            latitude = -6.200000,
+            longitude = 106.816600,
+            timestampMs = 10_000L,
+            horizontalAccuracyMeters = 8f,
+            speedMps = 0.1f
+        )
+        assertTrue(validator.validate(first, TransportMode.WALKING, GpsProfile.BALANCED).isValid)
+
+        // About 5.5m of coordinate drift over 20s exceeds the accuracy-derived
+        // displacement floor, but the low GNSS speed and low implied speed
+        // indicate the device is still stationary.
+        val drift = first.copy(
+            latitude = -6.200050,
+            timestampMs = 30_000L
+        )
+        val result = validator.validate(drift, TransportMode.WALKING, GpsProfile.BALANCED)
+        assertFalse(result.isValid)
+        assertEquals(ValidationRejectionReason.STATIONARY_NOISE_DRIFT, result.rejectionReason)
+        assertEquals(0.0, result.distanceAddedMeters, 0.001)
+    }
+
+    @Test
     fun `journey timer separates total moving stopped and manual paused durations`() {
         var fakeClockMs = 1_000L
         val timer = JourneyTimer { fakeClockMs }
