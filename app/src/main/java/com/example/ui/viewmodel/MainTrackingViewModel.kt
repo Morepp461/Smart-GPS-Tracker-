@@ -80,10 +80,6 @@ class MainTrackingViewModel(application: Application) : AndroidViewModel(applica
         viewModelScope.launch { settings.setAutoResumeEnabled(enabled) }
     }
 
-    fun setNotificationsEnabled(enabled: Boolean) {
-        viewModelScope.launch { settings.setNotificationsEnabled(enabled) }
-    }
-
     fun setTtsEnabled(enabled: Boolean) {
         viewModelScope.launch { settings.setTtsEnabled(enabled) }
     }
