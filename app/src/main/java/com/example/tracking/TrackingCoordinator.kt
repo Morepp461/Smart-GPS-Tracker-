@@ -14,6 +14,7 @@ import com.example.location.RawGpsFix
 import com.example.model.GpsStatus
 import com.example.model.JourneyStatus
 import com.example.model.TransportMode
+import com.example.model.ValidationRejectionReason
 import com.example.model.UserPreferences
 import com.example.notification.TrackingNotificationManager
 import com.example.settings.SettingsRepository
@@ -464,13 +465,22 @@ class TrackingCoordinator(
                 isValid = validation.isValid,
                 rejectionReason = validation.rejectionReason?.name
             )
-            val autoAction = autoPauseController.onSampleEvaluated(
-                currentStatus = cur.status,
-                isMovingSample = validation.isMovingSample,
-                sampleTimestampMs = fix.timestampMs,
-                autoPauseEnabled = currentPreferences.autoPauseEnabled,
-                autoResumeEnabled = currentPreferences.autoResumeEnabled
-            )
+            val stationaryEvidence = validation.isValid ||
+                validation.rejectionReason == ValidationRejectionReason.STATIONARY_NOISE_DRIFT
+            val autoAction = if (stationaryEvidence) {
+                autoPauseController.onSampleEvaluated(
+                    currentStatus = cur.status,
+                    isMovingSample = validation.isMovingSample,
+                    sampleTimestampMs = fix.timestampMs,
+                    autoPauseEnabled = currentPreferences.autoPauseEnabled,
+                    autoResumeEnabled = currentPreferences.autoResumeEnabled
+                )
+            } else {
+                // Poor-accuracy, duplicate, timestamp, and jump rejects are not
+                // evidence of being stationary or moving. Break the hysteresis run.
+                autoPauseController.reset()
+                AutoPauseAction.NONE
+            }
 
             var updatedStatus = cur.status
             when (autoAction) {
@@ -487,7 +497,7 @@ class TrackingCoordinator(
                 AutoPauseAction.NONE -> Unit
             }
 
-            if (updatedStatus == JourneyStatus.TRACKING) {
+            if (updatedStatus == JourneyStatus.TRACKING && stationaryEvidence) {
                 timer.setMoving(validation.isMovingSample)
             }
 
