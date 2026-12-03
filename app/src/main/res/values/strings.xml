@@ -194,10 +194,6 @@
     <string name="tts_status_ready">Voice engine ready.</string>
     <string name="tts_status_unavailable">TTS engine or selected voice language is unavailable on this device.</string>
 
-    <string name="section_notifications">Notifications</string>
-    <string name="setting_notif_enable">1-Minute Notification Updates</string>
-    <string name="setting_notif_desc">Keep a persistent tracking notification with live stopwatch, distance, and quick controls.</string>
-
     <string name="section_privacy_device">Privacy &amp; Device Reliability</string>
     <string name="privacy_notice">100% local storage. No account, no ads, and zero location uploads.</string>
     <string name="battery_optimization_title">Battery Saver &amp; OEM Background Limits</string>
