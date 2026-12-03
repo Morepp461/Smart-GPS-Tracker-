@@ -121,10 +121,12 @@ class DatabaseAndExportRobolectricTest {
         assertEquals(1350, bitmap.height)
         bitmap.recycle()
 
+        repository.updateNotes(id, "A long journey note that must never be silently truncated. ".repeat(400))
+        val longNotesDetails = repository.getJourneyDetails(id)!!
         val pdfOutput = ByteArrayOutputStream()
-        exportManager.writePdfReport(details, pdfOutput, AppLanguage.ENGLISH)
+        exportManager.writePdfReport(longNotesDetails, pdfOutput, AppLanguage.ENGLISH)
         val pdfBytes = pdfOutput.toByteArray()
-        assertTrue(pdfBytes.size > 100)
+        assertTrue(pdfBytes.size > 1_000)
         assertEquals("%PDF", String(pdfBytes.copyOfRange(0, 4), Charsets.US_ASCII))
 
         // Deleting a journey must cascade to its samples and mode segments.
