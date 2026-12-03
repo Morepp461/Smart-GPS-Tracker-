@@ -73,7 +73,7 @@ fun SettingsScreen(
     onTtsSpeakAvgSpeedChange: (Boolean) -> Unit,
     onTtsSpeakOnPauseChange: (Boolean) -> Unit,
     onTestVoice: (TtsLanguage) -> Boolean,
-    onDeleteAllData: () -> Unit,
+    onDeleteAllData: (onResult: (Result<Unit>) -> Unit) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -361,9 +361,15 @@ fun SettingsScreen(
                 Button(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     onClick = {
-                        onDeleteAllData()
                         showDeleteAllDialog = false
-                        Toast.makeText(context, context.getString(R.string.data_deleted), Toast.LENGTH_SHORT).show()
+                        onDeleteAllData { result ->
+                            val message = if (result.isSuccess) {
+                                R.string.data_deleted
+                            } else {
+                                R.string.data_delete_failed
+                            }
+                            Toast.makeText(context, context.getString(message), Toast.LENGTH_LONG).show()
+                        }
                     }
                 ) {
                     Text(stringResource(R.string.delete))
