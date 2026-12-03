@@ -121,6 +121,12 @@ class DatabaseAndExportRobolectricTest {
         assertEquals(1350, bitmap.height)
         bitmap.recycle()
 
+        val pdfOutput = ByteArrayOutputStream()
+        exportManager.writePdfReport(details, pdfOutput, AppLanguage.ENGLISH)
+        val pdfBytes = pdfOutput.toByteArray()
+        assertTrue(pdfBytes.size > 100)
+        assertEquals("%PDF", String(pdfBytes.copyOfRange(0, 4), Charsets.US_ASCII))
+
         // Deleting a journey must cascade to its samples and mode segments.
         repository.deleteAllData()
         assertEquals(null, repository.getJourneyDetails(id))
