@@ -30,6 +30,11 @@ object JourneyModeStatistics {
     ): ModeJourneyMetrics {
         val countByMode = mutableMapOf<TransportMode, Int>()
         val distanceByMode = mutableMapOf<TransportMode, Double>()
+        val samplesByJourney = allSamples
+            .asSequence()
+            .filter { it.isValid }
+            .groupBy { it.journeyId }
+            .mapValues { (_, samples) -> samples.sortedBy { it.timestampMs } }
 
         journeys.forEach journeyLoop@{ journey ->
             val activeSegments = allSegments
@@ -48,11 +53,7 @@ object JourneyModeStatistics {
                 countByMode[mode] = (countByMode[mode] ?: 0) + 1
             }
 
-            val journeySamples = allSamples
-                .asSequence()
-                .filter { it.journeyId == journey.id && it.isValid }
-                .sortedBy { it.timestampMs }
-                .toList()
+            val journeySamples = samplesByJourney[journey.id].orEmpty()
 
             if (journeySamples.size < 2) {
                 val onlyMode = activeSegments.map { it.transportMode }.distinct().singleOrNull()
