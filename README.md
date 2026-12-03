@@ -41,7 +41,7 @@ gradlew.bat :app:lintDebug
 gradlew.bat :app:assembleRelease
 ```
 
-The release build requires a valid signing keystore. Keep signing credentials outside version control and provide them through `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD`. Debug APKs are signed with the project debug key.
+The release build requires a valid signing keystore. Keep signing credentials outside version control and provide them through `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD`. Debug APKs are signed with the repository's shared development-only `debug.keystore` so successive debug builds can update the same installation. This key is not for release signing.
 
 ## Privacy & Android Platform Notes
 - All journey coordinates, samples, segments, and notes stay strictly on your device. No account, login, analytics, or server upload exists.
