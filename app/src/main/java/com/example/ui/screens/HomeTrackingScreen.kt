@@ -59,6 +59,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.R
@@ -97,17 +98,6 @@ fun HomeTrackingScreen(
         )
     }
 
-    var hasBackgroundLocation by remember {
-        mutableStateOf(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.ACCESS_BACKGROUND_LOCATION
-                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            } else true
-        )
-    }
-
     var hasNotificationPermission by remember {
         mutableStateOf(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -124,6 +114,13 @@ fun HomeTrackingScreen(
             context,
             Manifest.permission.ACCESS_FINE_LOCATION
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val runtimeNotificationsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        hasNotificationPermission = runtimeNotificationsAllowed &&
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
     val fgLocationLauncher = rememberLauncherForActivityResult(
@@ -132,16 +129,11 @@ fun HomeTrackingScreen(
         hasForegroundLocation = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
     }
 
-    val bgLocationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasBackgroundLocation = granted
-    }
-
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        hasNotificationPermission = granted
+        hasNotificationPermission = granted &&
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
     var selectedMode by rememberSaveable { mutableStateOf(TransportMode.WALKING) }
@@ -150,7 +142,6 @@ fun HomeTrackingScreen(
 
     var showStopConfirmDialog by remember { mutableStateOf(false) }
     var showSwitchModeDialog by remember { mutableStateOf(false) }
-    var dismissedBgBanner by rememberSaveable { mutableStateOf(false) }
     var dismissedNotifBanner by rememberSaveable { mutableStateOf(false) }
 
     Box(
@@ -203,14 +194,23 @@ fun HomeTrackingScreen(
                         },
                         testTag = "grant_location_permission_button"
                     )
-                } else if (!hasBackgroundLocation && !dismissedBgBanner && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                }
+
+                if (!hasNotificationPermission && !dismissedNotifBanner) {
                     PermissionBannerCard(
-                        icon = Icons.Filled.Security,
-                        title = stringResource(R.string.permission_background_title),
-                        body = stringResource(R.string.permission_background_rationale),
-                        actionLabel = stringResource(R.string.allow_background),
+                        icon = Icons.Filled.Notifications,
+                        title = stringResource(R.string.permission_notification_title),
+                        body = stringResource(R.string.permission_notification_rationale),
+                        actionLabel = stringResource(R.string.grant_permission),
                         onAction = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
                                 runCatching {
                                     context.startActivity(
                                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
@@ -218,22 +218,8 @@ fun HomeTrackingScreen(
                                         }
                                     )
                                 }
-                            } else {
-                                bgLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
                             }
                         },
-                        onDismiss = { dismissedBgBanner = true },
-                        testTag = "grant_background_location_button"
-                    )
-                }
-
-                if (!hasNotificationPermission && !dismissedNotifBanner && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    PermissionBannerCard(
-                        icon = Icons.Filled.Notifications,
-                        title = stringResource(R.string.permission_notification_title),
-                        body = stringResource(R.string.permission_notification_rationale),
-                        actionLabel = stringResource(R.string.grant_permission),
-                        onAction = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
                         onDismiss = { dismissedNotifBanner = true },
                         testTag = "grant_notification_permission_button"
                     )
@@ -730,11 +716,6 @@ private fun isDeviceLocationEnabled(context: android.content.Context): Boolean {
     val manager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as? LocationManager
         ?: return false
     return runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            manager.isLocationEnabled
-        } else {
-            manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
-                manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
-        }
+        manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
     }.getOrDefault(false)
 }
