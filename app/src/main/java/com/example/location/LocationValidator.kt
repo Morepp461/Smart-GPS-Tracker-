@@ -113,11 +113,16 @@ class LocationValidator {
         // Stationary noise / GPS drift filter
         val accuracyFloor = (fix.horizontalAccuracyMeters * 0.45).coerceAtLeast(mode.minDisplacementMeters)
         val sensorSpeedKmh = extractReliableSensorSpeedKmh(fix, mode)
-        val looksStationary = distanceMeters < accuracyFloor &&
-            (
-                (sensorSpeedKmh != null && sensorSpeedKmh < mode.movingThresholdKmh) ||
-                    (sensorSpeedKmh == null && impliedSpeedKmh < mode.movingThresholdKmh * 1.5)
-            )
+        val looksStationary = if (sensorSpeedKmh != null) {
+            // A low, reliable GNSS speed plus a low implied speed is stronger
+            // stationary evidence than displacement alone. This filters slow
+            // coordinate drift that can accumulate beyond the accuracy radius.
+            sensorSpeedKmh < mode.movingThresholdKmh &&
+                impliedSpeedKmh < mode.movingThresholdKmh * 1.5
+        } else {
+            distanceMeters < accuracyFloor &&
+                impliedSpeedKmh < mode.movingThresholdKmh * 1.5
+        }
 
         if (looksStationary) {
             return GpsValidationResult(
@@ -129,7 +134,9 @@ class LocationValidator {
             )
         }
 
-        val rawCandidateSpeed = sensorSpeedKmh ?: impliedSpeedKmh
+        val rawCandidateSpeed = sensorSpeedKmh
+            ?.takeIf { it >= mode.movingThresholdKmh }
+            ?: impliedSpeedKmh
         val boundedSpeed = rawCandidateSpeed.coerceIn(0.0, mode.maxRealisticSpeedKmh)
         val isMoving = boundedSpeed >= mode.movingThresholdKmh || distanceMeters >= accuracyFloor
 
