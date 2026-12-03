@@ -292,7 +292,6 @@ fun SmartGpsTrackerRoot(
                                     onGpsProfileChange = mainViewModel::setGpsProfile,
                                     onAutoPauseChange = mainViewModel::setAutoPauseEnabled,
                                     onAutoResumeChange = mainViewModel::setAutoResumeEnabled,
-                                    onNotificationsChange = mainViewModel::setNotificationsEnabled,
                                     onTtsEnabledChange = mainViewModel::setTtsEnabled,
                                     onTtsLanguageChange = mainViewModel::setTtsLanguage,
                                     onTtsSpeakDurationChange = mainViewModel::setTtsSpeakDuration,
