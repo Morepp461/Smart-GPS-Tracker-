@@ -26,6 +26,8 @@ class TrackingService : Service() {
         const val ACTION_RESUME = "com.example.action.RESUME_TRACKING"
         const val ACTION_STOP = "com.example.action.STOP_TRACKING"
         const val ACTION_REFRESH_GPS_PROFILE = "com.example.action.REFRESH_GPS_PROFILE"
+        const val WAKE_LOCK_TIMEOUT_MS = 12L * 60L * 60L * 1000L
+        const val WAKE_LOCK_RENEW_AFTER_MS = 6L * 60L * 60L * 1000L
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -174,8 +176,4 @@ class TrackingService : Service() {
         wakeLockAcquiredAtElapsedMs = 0L
     }
 
-    private companion object {
-        const val WAKE_LOCK_TIMEOUT_MS = 12L * 60L * 60L * 1000L
-        const val WAKE_LOCK_RENEW_AFTER_MS = 6L * 60L * 60L * 1000L
-    }
 }
