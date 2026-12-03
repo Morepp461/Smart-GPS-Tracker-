@@ -37,12 +37,9 @@
     <!-- Permissions -->
     <string name="permission_location_title">Akses Lokasi Diperlukan</string>
     <string name="permission_location_rationale">Smart GPS Tracker membutuhkan akses lokasi presisi untuk merekam rute, menghitung jarak, dan mengukur kecepatan. Seluruh data tetap tersimpan di perangkat Anda.</string>
-    <string name="permission_background_title">Akses Lokasi Latar Belakang</string>
-    <string name="permission_background_rationale">Izinkan akses lokasi "Sepanjang waktu" agar tracking tetap berjalan stabil saat layar mati atau saat Anda membuka aplikasi lain.</string>
     <string name="permission_notification_title">Notifikasi Tracking</string>
     <string name="permission_notification_rationale">Izin notifikasi memungkinkan aplikasi menampilkan stopwatch, jarak, serta tombol Jeda/Hentikan saat tracking berjalan di background.</string>
     <string name="grant_permission">Berikan Izin</string>
-    <string name="allow_background">Izinkan Latar Belakang</string>
     <string name="not_now">Nanti Saja</string>
     <string name="open_app_settings">Pengaturan Aplikasi</string>
 
