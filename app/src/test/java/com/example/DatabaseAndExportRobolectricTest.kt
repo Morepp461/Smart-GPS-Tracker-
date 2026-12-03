@@ -28,6 +28,14 @@ import java.io.ByteArrayOutputStream
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class DatabaseAndExportRobolectricTest {
+    @Test
+    fun `unknown persisted journey status is recovered as interrupted`() {
+        assertEquals(
+            JourneyStatus.INTERRUPTED,
+            com.example.database.RoomTypeConverters().toJourneyStatus("FUTURE_STATUS")
+        )
+    }
+
 
     private lateinit var context: Context
     private lateinit var db: SmartGpsDatabase
