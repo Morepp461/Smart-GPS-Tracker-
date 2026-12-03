@@ -11,6 +11,9 @@ on:
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - "README.md"
+      - "point.md"
   workflow_dispatch:
 
 permissions:
