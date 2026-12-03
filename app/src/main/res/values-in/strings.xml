@@ -104,7 +104,7 @@
     <!-- Map -->
     <string name="live_map">Peta Langsung</string>
     <string name="route_map">Peta Rute</string>
-    <string name="map_offline_notice">Mode offline: tile peta tidak tersedia, perekaman GPS tetap berjalan normal.</string>
+    <string name="map_offline_notice">Peta offline: perekaman GPS tetap berjalan. Ketuk untuk mencoba memuat tile peta lagi.</string>
     <string name="map_start_marker">Mulai</string>
     <string name="map_end_marker">Akhir</string>
     <string name="map_current_marker">Posisi</string>
