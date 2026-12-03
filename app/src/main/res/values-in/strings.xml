@@ -70,6 +70,8 @@
     <!-- Interrupted Session Recovery -->
     <string name="recovery_title">Sesi Perjalanan Terputus</string>
     <string name="recovery_message">Ditemukan perjalanan aktif yang terhenti (misalnya akibat restart perangkat atau pembatasan sistem). Pilih tindakan:</string>
+    <string name="recovery_requires_location">Untuk memulihkan perjalanan, izinkan akses lokasi presisi dan aktifkan GPS.</string>
+    <string name="open_settings">Buka Pengaturan</string>
     <string name="recovery_recover">Pulihkan &amp; Lanjutkan</string>
     <string name="recovery_finish">Selesaikan &amp; Simpan</string>
     <string name="recovery_discard">Buang Sesi</string>
