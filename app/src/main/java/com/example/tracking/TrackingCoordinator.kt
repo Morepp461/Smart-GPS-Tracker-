@@ -608,12 +608,20 @@ class TrackingCoordinator(
                 cur.currentSpeedKmh
             }
 
-            val gpsStatus = locationValidator.evaluateGpsStatus(
+            val evaluatedGpsStatus = locationValidator.evaluateGpsStatus(
                 isLocationEnabled = locEnabled,
                 hasPermission = hasPerm,
                 lastFix = lastRawFix,
                 nowMs = nowMs
             )
+            val gpsStatus = if (
+                evaluatedGpsStatus == GpsStatus.ACQUIRING &&
+                nowMs - startTimestampMs > 30_000L
+            ) {
+                GpsStatus.UNAVAILABLE
+            } else {
+                evaluatedGpsStatus
+            }
 
             publishTimerSnapshot(
                 currentSpeedOverride = freshSpeed,
