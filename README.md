@@ -10,7 +10,7 @@ Smart GPS Tracker is an offline-first Android application for recording real-tim
 ## Implemented Architecture & Features
 - **GPS Tracking & Filtering (`location/`, `distance/`):** Fused Location Provider with `Balanced` (default) and `High Accuracy` profiles, mode-aware unrealistic speed-jump filtering, accuracy thresholds, duplicate suppression, stationary GPS drift detection, and status indicators (`Acquiring`, `Good`, `Weak`, `Unavailable`).
 - **Monotonic Stopwatch (`timer/`):** Uses `SystemClock.elapsedRealtime()` separated into Total Duration, Moving Time, Stopped Time, Manual Paused Time, and Auto Paused Time.
-- **Background Foreground Service (`tracking/`):** `TrackingService` (`foregroundServiceType="location"`) owns location collection, distance & time calculation, periodic local Room checkpoints, 1-minute single-notification updates with Pause/Resume/Stop/Open actions, and 1-minute TTS announcements.
+- **Background Foreground Service (`tracking/`):** `TrackingService` (`foregroundServiceType="location"`) owns location collection, distance & time calculation, periodic local Room checkpoints, single ongoing-notification updates on a user-selected 1/5/10/30/60-minute cadence with Pause/Resume/Stop/Open actions, and independent 1-minute TTS announcements.
 - **Interrupted Session Recovery:** Detects unfinished sessions after crash, OS termination, or device restart (`BootRecoveryReceiver`) and offers Recover, Finish & Save, or Discard.
 - **Auto Pause & Auto Resume:** Multi-sample hysteresis detector preventing GPS drift oscillation, cleanly separated from manual pause.
 - **Text-to-Speech (`speech/`):** Independent 1-minute Indonesian and English announcements with overlap protection, phone-call suppression, media-mute detection, DND suppression when Android exposes the policy state, navigation-guidance audio attributes, Test Voice, and configurable spoken fields. No DND-bypass or notification-policy permission is requested.
@@ -19,7 +19,7 @@ Smart GPS Tracker is an offline-first Android application for recording real-tim
 - **Statistics, History & Comparison (`history/`, `statistics/`):** Newest-first history, search, mode filters, rename, notes, delete, 2-journey side-by-side comparison, Speed & Elevation graphs, and estimated calories.
 - **Local Export & Share (`export/`):** Storage Access Framework GPX, CSV, PDF report (`PdfDocument`), and 1080x1350 Share Summary PNG via Android Share Sheet.
 - **Home-Screen Widgets (`widget/`):** Jetpack Glance `SmallTrackingWidget` and `LargeTrackingWidget` reflecting live tracking status, stopwatch, distance, and speeds.
-- **Localization & Design (`ui/`):** Full Indonesian (`values-in`) and English (`values`) resource parity, Light / Dark / System themes combining Sporty Black-Red, Minimalist, and Liquid Glass surfaces. Launcher icons use vector adaptive, legacy fallback, and Android 13+ monochrome resources.
+- **Localization & Design (`ui/`):** Full Indonesian (`values-in`) and English (`values`) resource parity, Light / Dark / System themes combining Sporty Black-Red, Minimalist, and a consistent Liquid Glass treatment with translucent layered gradients, specular highlights, fine borders, elevation, and glass bottom navigation. Launcher icons use vector adaptive, legacy fallback, and Android 13+ monochrome resources.
 
 ## Build Instructions
 
