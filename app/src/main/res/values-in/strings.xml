@@ -80,7 +80,7 @@
     <string name="metric_total_duration">Total Durasi</string>
     <string name="metric_moving_time">Waktu Bergerak</string>
     <string name="metric_stopped_time">Waktu Berhenti</string>
-    <string name="metric_paused_time">Waktu Jeda</string>
+    <string name="metric_paused_time">Waktu Jeda Manual</string>
     <string name="metric_distance">Total Jarak</string>
     <string name="metric_current_speed">Kecepatan Saat Ini</string>
     <string name="metric_avg_speed">Kecepatan Rata-rata</string>
