@@ -644,9 +644,9 @@ class TrackingCoordinator(
             val minuteBucket = updated.totalDurationMs / 60_000L
             if (minuteBucket > lastMinuteBucket && minuteBucket >= 1L) {
                 lastMinuteBucket = minuteBucket
-                if (currentPreferences.notificationsEnabled) {
-                    updateNotificationNow()
-                }
+                // The ongoing notification is part of the required location FGS
+                // contract and must stay current regardless of optional notification prefs.
+                updateNotificationNow()
                 ttsManager.announceMinuteUpdate(
                     preferences = currentPreferences,
                     status = updated.status,
