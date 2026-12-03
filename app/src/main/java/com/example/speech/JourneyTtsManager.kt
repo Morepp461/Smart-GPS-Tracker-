@@ -99,7 +99,7 @@ class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListe
         totalDurationMs: Long,
         distanceMeters: Double,
         currentSpeedKmh: Double?,
-        averageSpeedKmh: Double
+        averageSpeedKmh: Double?
     ) {
         if (!preferences.ttsEnabled) return
         if (status == JourneyStatus.PAUSED_MANUAL && !preferences.ttsSpeakOnPause) return
@@ -193,7 +193,7 @@ class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListe
             }
         }
 
-        if (preferences.ttsSpeakAverageSpeed) {
+        if (preferences.ttsSpeakAverageSpeed && averageSpeedKmh != null) {
             val avgWords = Formatters.formatSpokenDecimal(averageSpeedKmh, isIndo)
             parts += if (isIndo) {
                 "Kecepatan rata-rata $avgWords kilometer per jam."
