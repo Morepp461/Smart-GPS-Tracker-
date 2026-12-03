@@ -50,6 +50,7 @@ import com.example.R
 import com.example.model.AppLanguage
 import com.example.model.AppThemeMode
 import com.example.model.GpsProfile
+import com.example.model.NotificationInterval
 import com.example.model.TtsLanguage
 import com.example.model.UserPreferences
 import com.example.speech.TtsEngineStatus
@@ -63,6 +64,7 @@ fun SettingsScreen(
     onLanguageChange: (AppLanguage) -> Unit,
     onThemeChange: (AppThemeMode) -> Unit,
     onGpsProfileChange: (GpsProfile) -> Unit,
+    onNotificationIntervalChange: (NotificationInterval) -> Unit,
     onAutoPauseChange: (Boolean) -> Unit,
     onAutoResumeChange: (Boolean) -> Unit,
     onTtsEnabledChange: (Boolean) -> Unit,
@@ -185,6 +187,56 @@ fun SettingsScreen(
                     checked = preferences.autoResumeEnabled,
                     onCheckedChange = onAutoResumeChange,
                     testTag = "switch_auto_resume"
+                )
+            }
+
+            // Tracking notification frequency
+            LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.section_notification),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.setting_notification_interval),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Text(
+                    text = stringResource(R.string.setting_notification_interval_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                RadioOptionRow(
+                    label = stringResource(R.string.notification_interval_1_minute),
+                    selected = preferences.notificationInterval == NotificationInterval.ONE_MINUTE,
+                    onClick = { onNotificationIntervalChange(NotificationInterval.ONE_MINUTE) },
+                    testTag = "notification_interval_1"
+                )
+                RadioOptionRow(
+                    label = stringResource(R.string.notification_interval_5_minutes),
+                    selected = preferences.notificationInterval == NotificationInterval.FIVE_MINUTES,
+                    onClick = { onNotificationIntervalChange(NotificationInterval.FIVE_MINUTES) },
+                    testTag = "notification_interval_5"
+                )
+                RadioOptionRow(
+                    label = stringResource(R.string.notification_interval_10_minutes),
+                    selected = preferences.notificationInterval == NotificationInterval.TEN_MINUTES,
+                    onClick = { onNotificationIntervalChange(NotificationInterval.TEN_MINUTES) },
+                    testTag = "notification_interval_10"
+                )
+                RadioOptionRow(
+                    label = stringResource(R.string.notification_interval_30_minutes),
+                    selected = preferences.notificationInterval == NotificationInterval.THIRTY_MINUTES,
+                    onClick = { onNotificationIntervalChange(NotificationInterval.THIRTY_MINUTES) },
+                    testTag = "notification_interval_30"
+                )
+                RadioOptionRow(
+                    label = stringResource(R.string.notification_interval_1_hour),
+                    selected = preferences.notificationInterval == NotificationInterval.ONE_HOUR,
+                    onClick = { onNotificationIntervalChange(NotificationInterval.ONE_HOUR) },
+                    testTag = "notification_interval_60"
                 )
             }
 
