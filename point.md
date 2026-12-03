@@ -1258,3 +1258,33 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 2. QA perangkat fisik: GPS accuracy/drift, screen-off tracking, OEM battery restriction, notification actions/permission, TTS Indonesian/English, mute/DND/call suppression, auto/manual pause-resume, process death/reboot recovery, widgets, serta GPX/CSV/PDF/share.
 3. Owner menetapkan applicationId final dan menyediakan release keystore beserta credentials. Tidak ada package identity atau signing key yang ditebak.
 4. Jangan merge ke `main` sebelum CI final dan acceptance QA yang diwajibkan selesai.
+
+
+---
+
+# 17. User-requested refinement — notification cadence and Liquid Glass
+
+## Notification cadence
+- Added five persistent DataStore options: every 1 minute, 5 minutes, 10 minutes, 30 minutes, and 1 hour.
+- The ongoing notification is still a single notification ID; periodic refreshes update the existing notification rather than posting new notifications.
+- Periodic refresh cadence is calculated from journey elapsed duration and the selected interval. Changing the interval during an active journey immediately refreshes the current notification and starts the next interval from the current elapsed-time bucket.
+- State transitions (pause, resume, stop, GPS/provider changes) continue to refresh the notification immediately, independent of the selected periodic cadence.
+- TTS remains independently scheduled every minute as specified by PRD; notification interval selection does not change TTS cadence.
+- Default remains every 1 minute for compatibility with the PRD and existing users.
+- Indonesian and English settings labels are provided.
+
+## Liquid Glass UI refinement
+- Existing glass cards were too opaque and had weak contrast/highlight, making them look like ordinary gradient cards.
+- Increased translucency, layered gradient treatment, specular top reflection, brighter fine border, and elevation on the shared `LiquidGlassCard` component.
+- Applied a matching glass treatment to the bottom navigation bar.
+- Existing shared glass cards continue to be used across Home, History, Statistics, Journey Detail, Comparison, and Settings. No GPS/tracking behavior is coupled to UI effects; expensive real-time backdrop blur is intentionally avoided to protect tracking performance.
+
+## New automated coverage
+- Added interval-boundary unit tests for all five choices, including just-before, exact-boundary, and after-boundary cases, plus zero/negative elapsed-time handling.
+- CI on the latest commit must pass unit/Robolectric tests, lint, debug APK assembly, Room/Gradle verification, and PDF instrumentation before this refinement is marked verified.
+
+## Remaining acceptance gates
+- [ ] Latest CI run passes all jobs, including PDF instrumentation.
+- [ ] Install and inspect the latest debug APK on a physical Android device for glass appearance, settings persistence, notification cadence, and background behavior.
+- [ ] Physical-device QA from the prior checkpoint remains required.
+- [ ] Release package identity and owner-controlled signing credentials remain to be finalized.
