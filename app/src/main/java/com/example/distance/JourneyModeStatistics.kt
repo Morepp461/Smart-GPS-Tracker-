@@ -67,6 +67,12 @@ object JourneyModeStatistics {
             journeySamples.zipWithNext().forEach pairLoop@{ (previous, current) ->
                 val deltaMs = current.timestampMs - previous.timestampMs
                 if (deltaMs <= 0L || deltaMs > MAX_ROUTE_GAP_MS) return@pairLoop
+                val crossesPause = allSegments.any { segment ->
+                    (segment.segmentType == "PAUSED_MANUAL" || segment.segmentType == "PAUSED_AUTO") &&
+                        segment.startTimestampMs < current.timestampMs &&
+                        (segment.endTimestampMs ?: Long.MAX_VALUE) > previous.timestampMs
+                }
+                if (crossesPause) return@pairLoop
 
                 // Choosing the latest matching segment handles a boundary sample
                 // shared by adjacent segments: the next pair belongs to the new one.
