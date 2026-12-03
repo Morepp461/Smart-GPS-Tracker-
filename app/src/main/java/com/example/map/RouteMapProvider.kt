@@ -210,9 +210,14 @@ private fun OsmMapContainer(
             mv.overlays.clear()
             val geoPoints = points.map { GeoPoint(it.latitude, it.longitude) }
 
-            if (geoPoints.size >= 2) {
+            val routeLines = mutableListOf<MutableList<GeoPoint>>()
+            points.forEachIndexed { index, point ->
+                if (index == 0 || point.isGapBefore) routeLines.add(mutableListOf())
+                routeLines.last().add(geoPoints[index])
+            }
+            routeLines.filter { it.size >= 2 }.forEach { linePoints ->
                 val polyline = Polyline(mv).apply {
-                    setPoints(geoPoints)
+                    setPoints(linePoints)
                     outlinePaint.color = AndroidColor.parseColor("#E53935")
                     outlinePaint.strokeWidth = 10f
                     outlinePaint.strokeCap = AndroidPaint.Cap.ROUND
@@ -363,9 +368,12 @@ fun OfflineVectorRouteMap(
 
                 if (offsets.size >= 2) {
                     val path = Path().apply {
-                        moveTo(offsets.first().x, offsets.first().y)
-                        for (i in 1 until offsets.size) {
-                            lineTo(offsets[i].x, offsets[i].y)
+                        offsets.forEachIndexed { index, point ->
+                            if (index == 0 || points.getOrNull(index)?.isGapBefore == true) {
+                                moveTo(point.x, point.y)
+                            } else {
+                                lineTo(point.x, point.y)
+                            }
                         }
                     }
                     drawPath(
