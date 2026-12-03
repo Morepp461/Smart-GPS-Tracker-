@@ -985,7 +985,7 @@ Urutan prioritas kerja:
 - [~] GAP-04: Room migration. Removed the empty migration placeholder and enabled schema export; migration QA remains.
 - [~] GAP-05: Delete All Data dan active session. Delete-all now stops service and clears session, notification, widget and local data state.
 - [~] GAP-06: Calories per segment. Added active-segment estimate and tests; validation pending.
-- [~] GAP-07: Statistik per moda. Filters and aggregates now use active journey segments; tests added.
+- [~] GAP-07: Statistik per moda. Filters/counts use active journey segments; distance per mode now uses consecutive valid GPS sample pairs within the same active segment and skips pause, mode-change, recovery, and long-GPS-gap boundaries. Automated tests added; validation pending.
 - [~] GAP-10: WakeLock/service lifecycle. Partial WakeLock is renewed at six-hour intervals and released on service destruction; physical battery/service QA remains.
 - [~] GAP-11: Gradle Wrapper/reproducible build. CI now generates and commits the canonical wrapper; awaiting workflow result.
 - [~] GAP-13: Test coverage dan CI. Added timestamp, mode, calories, delete-all, PDF instrumentation tests and Android CI. All 16 unit/Robolectric tests passed; lint permission findings have been guarded/suppressed with runtime checks; final CI pending.
@@ -1153,6 +1153,7 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 - Removed the empty Room migration placeholder and enabled Room schema export configuration.
 - Added safe Delete All Data orchestration that stops tracking, clears notifications and widgets, clears the active journey pointer, then deletes local journey records.
 - Added segment-based calorie estimation and mode-aware filtering/aggregate statistics.
+- Corrected mode-distance aggregation to calculate actual distance from valid GPS sample pairs inside each ACTIVE segment; no duration-based distance apportionment is used. Completed-journey samples are fetched on demand so live GPS sampling does not trigger a full history aggregate refresh.
 - Reworked PDF export to paginate long notes instead of silently truncating them.
 - Added unit/Robolectric tests for multi-mode calories, mode aggregates, future timestamps, PDF generation, and journey delete cascade.
 - Added Android CI for JDK/SDK setup, Gradle Wrapper generation, Room schema snapshot persistence, unit/Robolectric tests, lint, debug APK build, and artifact upload.
@@ -1179,3 +1180,11 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 - [ ] Build and verify a signed release APK using valid release signing credentials.
 
 **Do not mark this project production-ready from this checkpoint.** The source changes above are implementation progress, not proof of a fully validated release. Continue from this checkpoint and preserve the PRD scope.
+
+## 14. Latest continuation — 2026-12-04
+
+- Opened draft pull request #1: https://github.com/Morepp461/Smart-GPS-Tracker-/pull/1
+- Replaced the duration-apportioned transport-mode distance calculation with GPS-sample-based segment distance. Pairs are counted only when both valid samples lie within the same ACTIVE segment and the sample gap is at most 30 seconds; pause, mode-change, and recovery boundaries are not bridged.
+- Added DAO/repository retrieval of completed-journey GPS samples on demand. Aggregate statistics do not subscribe to every live GPS sample insertion.
+- Added tests for per-mode GPS distance, pause exclusion, long GPS gaps, and legacy journeys without segment records.
+- CI for the current pull request is queued and has not yet produced a result. Do not mark this work verified until the current branch SHA passes tests, lint, emulator PDF test, and APK assembly.
