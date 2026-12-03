@@ -59,6 +59,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.database.JourneyEntity
+import com.example.database.JourneyDetails
+import com.example.database.recordedRouteSamples
+import com.example.database.hasRouteGapBefore
 import com.example.database.JourneySegmentEntity
 import com.example.database.LocationSampleEntity
 import com.example.map.RouteMapView
@@ -177,16 +180,21 @@ fun JourneyDetailScreen(
                 Text(stringResource(R.string.unavailable))
             }
         } else {
-            val validSamples = remember(samples) { samples.filter { it.isValid } }
-            val routePoints = remember(validSamples) {
-                validSamples.map {
+            val routeDetails = remember(journey, samples, segments) {
+                JourneyDetails(journey, samples, segments)
+            }
+            val validSamples = remember(routeDetails) { routeDetails.recordedRouteSamples() }
+            val routePoints = remember(validSamples, routeDetails) {
+                validSamples.mapIndexed { index, sample ->
+                    val previous = validSamples.getOrNull(index - 1)
                     RoutePoint(
-                        latitude = it.latitude,
-                        longitude = it.longitude,
-                        timestampMs = it.timestampMs,
-                        altitudeMeters = it.altitudeMeters,
-                        speedKmh = it.speedMps?.let { mps -> mps * 3.6 },
-                        accuracyMeters = it.horizontalAccuracyMeters
+                        latitude = sample.latitude,
+                        longitude = sample.longitude,
+                        timestampMs = sample.timestampMs,
+                        altitudeMeters = sample.altitudeMeters,
+                        speedKmh = sample.speedMps?.let { mps -> mps * 3.6 },
+                        accuracyMeters = sample.horizontalAccuracyMeters,
+                        isGapBefore = routeDetails.hasRouteGapBefore(sample, previous)
                     )
                 }
             }
