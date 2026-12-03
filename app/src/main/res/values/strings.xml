@@ -205,6 +205,7 @@
     <string name="delete_all_data">Delete All Local Data</string>
     <string name="delete_all_confirm">Permanently erase all saved journeys, GPS samples, and segments from this device?</string>
     <string name="data_deleted">All local journey data deleted.</string>
+    <string name="data_delete_failed">Could not delete journey data. Please try again.</string>
 
     <!-- Widgets -->
     <string name="widget_small_name">Smart GPS Mini</string>
