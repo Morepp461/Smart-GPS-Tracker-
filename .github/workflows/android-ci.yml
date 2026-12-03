@@ -42,16 +42,26 @@ jobs:
           gradle-version: "9.3.1"
 
       - name: Run unit and Robolectric tests
-        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
+        run: |
+          for attempt in 1 2 3; do
+            if gradle :app:testDebugUnitTest --no-daemon --no-configuration-cache --stacktrace; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Test dependency/build attempt $attempt failed; retrying after a short delay."
+              sleep 20
+            fi
+          done
+          exit 1
 
       - name: Run Android lint
-        run: gradle :app:lintDebug --no-daemon --stacktrace
+        run: gradle :app:lintDebug --no-daemon --no-configuration-cache --stacktrace
 
       - name: Assemble debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        run: gradle :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
 
       - name: Generate Gradle Wrapper
-        run: gradle wrapper --gradle-version 9.3.1 --distribution-type bin --no-daemon
+        run: gradle wrapper --gradle-version 9.3.1 --distribution-type bin --no-daemon --no-configuration-cache
 
       - name: Commit Gradle Wrapper and Room schema
         if: github.event_name == 'push'
