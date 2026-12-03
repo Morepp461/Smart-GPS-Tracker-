@@ -90,7 +90,7 @@
     <string name="metric_elevation">Elevasi</string>
     <string name="metric_elevation_gain">Kenaikan Elevasi</string>
     <string name="metric_calories">Perkiraan Kalori</string>
-    <string name="calories_disclaimer">Hanya perkiraan aktivitas, bukan pengukuran medis.</string>
+    <string name="calories_disclaimer">Perkiraan memakai nilai aktivitas standar dan asumsi berat 70 kg. Kalori sebenarnya berbeda pada tiap orang; waktu bergerak dialokasikan ke segmen transportasi aktif berdasarkan durasi segmen. Ini bukan pengukuran medis.</string>
     <string name="metric_start_location">Koordinat Awal</string>
     <string name="metric_end_location">Koordinat Akhir</string>
     <string name="metric_start_time">Waktu Mulai</string>
