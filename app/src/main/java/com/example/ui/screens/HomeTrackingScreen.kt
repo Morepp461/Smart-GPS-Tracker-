@@ -177,6 +177,21 @@ fun HomeTrackingScreen(
                     }
                 }
 
+                trackingState.errorMessageResId?.let { messageResId ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = stringResource(messageResId),
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+
                 // Contextual Permission Prompts
                 if (!hasForegroundLocation) {
                     PermissionBannerCard(
