@@ -101,7 +101,17 @@ class TrackingCoordinator(
             mutex.withLock {
                 if (_state.value.isActive) return@withLock
                 // Do not create a journey that cannot produce a reliable GPS route.
-                if (!locationTracker.hasLocationPermission() || !locationTracker.isLocationEnabled()) {
+                val hasPreciseLocation = locationTracker.hasLocationPermission()
+                val gpsEnabled = locationTracker.isLocationEnabled()
+                if (!hasPreciseLocation || !gpsEnabled) {
+                    _state.value = ActiveTrackingState(
+                        isLocationEnabled = gpsEnabled,
+                        hasLocationPermission = hasPreciseLocation,
+                        errorMessageResId = when {
+                            !hasPreciseLocation -> R.string.gps_permission_needed
+                            else -> R.string.gps_disabled_error
+                        }
+                    )
                     return@withLock
                 }
                 notificationManager.cancelRecoveryNotification()
@@ -135,7 +145,22 @@ class TrackingCoordinator(
                     startTimeMs = nowMs
                 )
                 timer.startNew()
-                startForegroundTrackingService()
+                try {
+                    startForegroundTrackingService()
+                } catch (_: Exception) {
+                    locationTracker.stopUpdates()
+                    stopForegroundTrackingService()
+                    timer.stop()
+                    repository.deleteJourney(journeyId)
+                    settingsRepository.setActiveJourneyId(null)
+                    notificationManager.cancelTrackingNotification()
+                    _state.value = ActiveTrackingState(
+                        isLocationEnabled = locationTracker.isLocationEnabled(),
+                        hasLocationPermission = locationTracker.hasLocationPermission(),
+                        errorMessageResId = R.string.tracking_start_failed
+                    )
+                    WidgetUpdater.refreshWidgets(appContext, _state.value)
+                }
             }
         }
     }
@@ -307,6 +332,22 @@ class TrackingCoordinator(
             mutex.withLock {
                 val cur = _state.value
                 if (!cur.isActive || cur.status == JourneyStatus.TRACKING) return@withLock
+                val hasPreciseLocation = locationTracker.hasLocationPermission()
+                val gpsEnabled = locationTracker.isLocationEnabled()
+                if (!hasPreciseLocation || !gpsEnabled) {
+                    _state.value = cur.copy(
+                        isLocationEnabled = gpsEnabled,
+                        hasLocationPermission = hasPreciseLocation,
+                        currentSpeedKmh = null,
+                        errorMessageResId = if (!hasPreciseLocation) {
+                            R.string.gps_permission_needed
+                        } else {
+                            R.string.gps_disabled_error
+                        }
+                    )
+                    updateNotificationNow()
+                    return@withLock
+                }
                 val nowMs = System.currentTimeMillis()
                 timer.resume()
                 autoPauseController.reset()
