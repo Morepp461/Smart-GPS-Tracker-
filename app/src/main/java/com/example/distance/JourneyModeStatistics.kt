@@ -41,7 +41,7 @@ object JourneyModeStatistics {
                     (countByMode[journey.transportMode] ?: 0) + 1
                 distanceByMode[journey.transportMode] =
                     (distanceByMode[journey.transportMode] ?: 0.0) + journey.totalDistanceMeters
-                return@forEach
+                return@pairLoop
             }
 
             activeSegments.map { it.transportMode }.distinct().forEach { mode ->
@@ -63,7 +63,7 @@ object JourneyModeStatistics {
                 return@forEach
             }
 
-            journeySamples.zipWithNext().forEach { (previous, current) ->
+            journeySamples.zipWithNext().forEach pairLoop@{ (previous, current) ->
                 val deltaMs = current.timestampMs - previous.timestampMs
                 if (deltaMs <= 0L || deltaMs > MAX_ROUTE_GAP_MS) return@forEach
 
