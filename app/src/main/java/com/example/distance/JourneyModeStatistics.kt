@@ -35,10 +35,12 @@ object JourneyModeStatistics {
             .filter { it.isValid }
             .groupBy { it.journeyId }
             .mapValues { (_, samples) -> samples.sortedBy { it.timestampMs } }
+        val segmentsByJourney = allSegments.groupBy { it.journeyId }
 
         journeys.forEach journeyLoop@{ journey ->
-            val activeSegments = allSegments
-                .filter { it.journeyId == journey.id && it.segmentType == "ACTIVE" }
+            val journeySegments = segmentsByJourney[journey.id].orEmpty()
+            val activeSegments = journeySegments
+                .filter { it.segmentType == "ACTIVE" }
                 .sortedBy { it.startTimestampMs }
 
             if (activeSegments.isEmpty()) {
@@ -67,9 +69,8 @@ object JourneyModeStatistics {
             journeySamples.zipWithNext().forEach pairLoop@{ (previous, current) ->
                 val deltaMs = current.timestampMs - previous.timestampMs
                 if (deltaMs <= 0L || deltaMs > MAX_ROUTE_GAP_MS) return@pairLoop
-                val crossesPause = allSegments.any { segment ->
-                    segment.journeyId == journey.id &&
-                        (segment.segmentType == "PAUSED_MANUAL" || segment.segmentType == "PAUSED_AUTO") &&
+                val crossesPause = journeySegments.any { segment ->
+                    (segment.segmentType == "PAUSED_MANUAL" || segment.segmentType == "PAUSED_AUTO") &&
                         segment.startTimestampMs < current.timestampMs &&
                         (segment.endTimestampMs ?: Long.MAX_VALUE) > previous.timestampMs
                 }
