@@ -120,46 +120,68 @@ class ExportManager(private val context: Context) {
         val validSamples = details.samples.filter { it.isValid }
 
         val pdf = PdfDocument()
+        var pageNumber = 0
+        var page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, ++pageNumber).create())
+        var canvas = page.canvas
+        var y = 122f
+
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#14171D") }
+        val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#E53935") }
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 20f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#D1D5DB")
+            textSize = 11f
+        }
+        val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#E53935")
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#4B5563")
+            textSize = 10.5f
+        }
+        val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#111827")
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+
+        fun drawPageHeader(target: Canvas) {
+            target.drawColor(Color.WHITE)
+            target.drawRect(0f, 0f, 595f, 92f, headerPaint)
+            target.drawRect(0f, 88f, 595f, 92f, accentPaint)
+            target.drawText(resCtx.getString(R.string.app_name), 32f, 38f, titlePaint)
+            val safeName = if (j.name.length > 48) j.name.take(47) + "…" else j.name
+            target.drawText("$safeName  •  ${resCtx.getString(R.string.developer_credit)}", 32f, 64f, subtitlePaint)
+            target.drawText(
+                "${resCtx.getString(R.string.metric_start_time)}: ${Formatters.formatDateTime(j.startTimestampMs, locale)}",
+                32f,
+                820f,
+                labelPaint
+            )
+            target.drawText(" ${pageNumber}", 550f, 820f, labelPaint)
+        }
+
+        fun startNextPage() {
+            pdf.finishPage(page)
+            pageNumber += 1
+            page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
+            canvas = page.canvas
+            drawPageHeader(canvas)
+            y = 122f
+        }
+
+        fun ensureSpace(requiredHeight: Float) {
+            if (y + requiredHeight > 800f) startNextPage()
+        }
+
         try {
-            val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
-            val page = pdf.startPage(pageInfo)
-            val canvas = page.canvas
-
-            // Background
-            canvas.drawColor(Color.WHITE)
-
-            // Header Banner
-            val headerPaint = Paint().apply { color = Color.parseColor("#14171D") }
-            canvas.drawRect(0f, 0f, 595f, 92f, headerPaint)
-            val accentPaint = Paint().apply { color = Color.parseColor("#E53935") }
-            canvas.drawRect(0f, 88f, 595f, 92f, accentPaint)
-
-            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = 20f
-                typeface = Typeface.DEFAULT_BOLD
-            }
-            val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#D1D5DB")
-                textSize = 11f
-            }
-            canvas.drawText(resCtx.getString(R.string.app_name), 32f, 38f, titlePaint)
-            canvas.drawText("${j.name}  •  ${resCtx.getString(R.string.developer_credit)}", 32f, 64f, subtitlePaint)
-
-            val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#E53935")
-                textSize = 13f
-                typeface = Typeface.DEFAULT_BOLD
-            }
-            val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#4B5563")
-                textSize = 10.5f
-            }
-            val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#111827")
-                textSize = 12f
-                typeface = Typeface.DEFAULT_BOLD
-            }
+            drawPageHeader(canvas)
 
             val modeLabel = if (j.transportMode == TransportMode.OTHER && !j.customModeName.isNullOrBlank()) {
                 j.customModeName
@@ -186,20 +208,19 @@ class ExportManager(private val context: Context) {
                 resCtx.getString(R.string.metric_end_location) to Formatters.formatCoordinates(j.endLatitude, j.endLongitude, unavailable)
             )
 
-            var y = 122f
             canvas.drawText(resCtx.getString(R.string.journey_details).uppercase(locale), 32f, y, sectionPaint)
             y += 22f
-
             rows.chunked(2).forEach { pair ->
-                pair.forEachIndexed { idx, (label, valText) ->
+                ensureSpace(38f)
+                pair.forEachIndexed { idx, (label, value) ->
                     val x = if (idx == 0) 32f else 310f
                     canvas.drawText(label, x, y, labelPaint)
-                    canvas.drawText(valText, x, y + 15f, valuePaint)
+                    canvas.drawText(value, x, y + 15f, valuePaint)
                 }
                 y += 38f
             }
 
-            // Route Box
+            ensureSpace(220f)
             y += 6f
             canvas.drawText(resCtx.getString(R.string.route_map).uppercase(locale), 32f, y, sectionPaint)
             y += 12f
@@ -207,14 +228,45 @@ class ExportManager(private val context: Context) {
             drawRouteOnAndroidCanvas(canvas, mapRect, validSamples, isDark = false)
             y += 206f
 
-            // Notes
             if (j.notes.isNotBlank()) {
+                ensureSpace(40f)
                 canvas.drawText(resCtx.getString(R.string.notes_label).uppercase(locale), 32f, y, sectionPaint)
                 y += 18f
-                val lines = j.notes.chunked(84).take(4)
-                lines.forEach { line ->
-                    canvas.drawText(line, 32f, y, valuePaint)
-                    y += 16f
+
+                val notePaint = android.text.TextPaint(valuePaint)
+                val layout = android.text.StaticLayout.Builder
+                    .obtain(j.notes, 0, j.notes.length, notePaint, 531)
+                    .setAlignment(android.text.Layout.Alignment.ALIGN_NORMAL)
+                    .setIncludePad(false)
+                    .build()
+
+                var line = 0
+                while (line < layout.lineCount) {
+                    if (y + 18f > 800f) {
+                        startNextPage()
+                        canvas.drawText(resCtx.getString(R.string.notes_label).uppercase(locale), 32f, y, sectionPaint)
+                        y += 18f
+                    }
+                    val availableHeight = (800f - y).coerceAtLeast(18f)
+                    val firstLineTop = layout.getLineTop(line)
+                    var lastLine = line
+                    while (
+                        lastLine + 1 < layout.lineCount &&
+                        layout.getLineBottom(lastLine + 1) - firstLineTop <= availableHeight
+                    ) {
+                        lastLine += 1
+                    }
+                    val chunkBottom = layout.getLineBottom(lastLine)
+                    val chunkHeight = (chunkBottom - firstLineTop).toFloat()
+
+                    canvas.save()
+                    canvas.clipRect(32f, y, 563f, 800f)
+                    canvas.translate(32f, y - firstLineTop.toFloat())
+                    layout.draw(canvas)
+                    canvas.restore()
+
+                    y += chunkHeight + 6f
+                    line = lastLine + 1
                 }
             }
 
