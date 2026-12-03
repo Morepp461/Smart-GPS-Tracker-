@@ -22,7 +22,7 @@ class RoomTypeConverters {
 
     @TypeConverter
     fun toJourneyStatus(value: String): JourneyStatus =
-        runCatching { JourneyStatus.valueOf(value) }.getOrDefault(JourneyStatus.COMPLETED)
+        runCatching { JourneyStatus.valueOf(value) }.getOrDefault(JourneyStatus.INTERRUPTED)
 }
 
 @Database(
