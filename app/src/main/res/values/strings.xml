@@ -104,7 +104,7 @@
     <!-- Map -->
     <string name="live_map">Live Map</string>
     <string name="route_map">Route Map</string>
-    <string name="map_offline_notice">Offline mode: map tiles unavailable, GPS recording continues normally.</string>
+    <string name="map_offline_notice">Offline map: GPS recording continues. Tap to retry map tiles.</string>
     <string name="map_start_marker">Start</string>
     <string name="map_end_marker">End</string>
     <string name="map_current_marker">Current</string>
