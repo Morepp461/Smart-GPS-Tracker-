@@ -46,6 +46,11 @@ class LocationValidator {
         mode: TransportMode,
         profile: GpsProfile
     ): GpsValidationResult {
+        // Reject device/provider timestamps that are materially ahead of wall time.
+        if (fix.timestampMs > System.currentTimeMillis() + 30_000L) {
+            return rejected(ValidationRejectionReason.NON_MONOTONIC_TIMESTAMP)
+        }
+
         if (!isCoordinatePlausible(fix.latitude, fix.longitude)) {
             return rejected(ValidationRejectionReason.INVALID_COORDINATES)
         }
@@ -147,6 +152,7 @@ class LocationValidator {
         if (lastFix == null) return GpsStatus.ACQUIRING
         val ageMs = nowMs - lastFix.timestampMs
         return when {
+            ageMs < -30_000L -> GpsStatus.UNAVAILABLE
             ageMs > 25_000L -> GpsStatus.WEAK
             lastFix.horizontalAccuracyMeters <= 25f -> GpsStatus.GOOD
             lastFix.horizontalAccuracyMeters <= 65f -> GpsStatus.WEAK
