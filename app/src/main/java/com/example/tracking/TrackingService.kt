@@ -6,6 +6,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import com.example.SmartGpsApp
 import com.example.notification.TrackingNotificationManager
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +31,7 @@ class TrackingService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var tickJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wakeLockAcquiredAtElapsedMs: Long = 0L
 
     private val app by lazy { application as SmartGpsApp }
 
@@ -121,6 +123,7 @@ class TrackingService : Service() {
             tickJob = serviceScope.launch {
                 while (isActive) {
                     delay(1_000L)
+                    ensureWakeLock()
                     coordinator.onOneSecondTick()
                 }
             }
@@ -143,8 +146,21 @@ class TrackingService : Service() {
                 "SmartGpsTracker::TrackingWakeLock"
             ).apply {
                 setReferenceCounted(false)
-                acquire(12 * 60 * 60 * 1000L)
+                acquire(WAKE_LOCK_TIMEOUT_MS)
             }
+            wakeLockAcquiredAtElapsedMs = SystemClock.elapsedRealtime()
+        }
+    }
+
+    /**
+     * Android releases timed wake locks automatically. Renew well before the
+     * 12-hour timeout so very long journeys do not silently lose the CPU hold.
+     */
+    private fun ensureWakeLock() {
+        val heldForMs = SystemClock.elapsedRealtime() - wakeLockAcquiredAtElapsedMs
+        if (wakeLock?.isHeld != true || heldForMs >= WAKE_LOCK_RENEW_AFTER_MS) {
+            releaseWakeLock()
+            acquireWakeLock()
         }
     }
 
@@ -155,5 +171,11 @@ class TrackingService : Service() {
             }
         }
         wakeLock = null
+        wakeLockAcquiredAtElapsedMs = 0L
+    }
+
+    private companion object {
+        const val WAKE_LOCK_TIMEOUT_MS = 12L * 60L * 60L * 1000L
+        const val WAKE_LOCK_RENEW_AFTER_MS = 6L * 60L * 60L * 1000L
     }
 }
