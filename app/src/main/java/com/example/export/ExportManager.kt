@@ -100,9 +100,13 @@ class ExportManager(private val context: Context) {
             appendLine("estimated_calories_kcal,${String.format(Locale.US, "%.1f", j.estimatedCaloriesKcal)},kcal_estimate")
             appendLine()
             appendLine("# LOCATION SAMPLES")
-            appendLine("sample_index,timestamp_iso,latitude,longitude,horizontal_accuracy_m,altitude_m,vertical_accuracy_m,speed_kmh,bearing_deg,is_valid,rejection_reason")
+            appendLine("sample_index,timestamp_iso,latitude,longitude,horizontal_accuracy_m,altitude_m,vertical_accuracy_m,speed_kmh,bearing_deg,segment_type,is_valid,rejection_reason")
             details.samples.forEachIndexed { idx, s ->
                 val speedKmh = s.speedMps?.let { String.format(Locale.US, "%.2f", it * 3.6) } ?: ""
+                val segmentType = details.segments.lastOrNull { segment ->
+                    s.timestampMs >= segment.startTimestampMs &&
+                        (segment.endTimestampMs == null || s.timestampMs < segment.endTimestampMs)
+                }?.segmentType ?: "UNKNOWN"
                 appendLine(
                     listOf(
                         (idx + 1).toString(),
@@ -114,6 +118,7 @@ class ExportManager(private val context: Context) {
                         s.verticalAccuracyMeters?.toString() ?: "",
                         speedKmh,
                         s.bearingDeg?.toString() ?: "",
+                        escapeCsv(segmentType),
                         s.isValid.toString(),
                         escapeCsv(s.rejectionReason ?: "")
                     ).joinToString(",")
