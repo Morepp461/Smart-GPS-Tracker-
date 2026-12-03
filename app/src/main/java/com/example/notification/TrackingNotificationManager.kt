@@ -149,7 +149,7 @@ class TrackingNotificationManager(private val context: Context) {
         totalDurationMs: Long,
         distanceMeters: Double,
         currentSpeedKmh: Double?,
-        averageSpeedKmh: Double
+        averageSpeedKmh: Double?
     ) {
         if (!hasNotificationPermission()) return
         val notification = buildTrackingNotification(
