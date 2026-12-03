@@ -15,6 +15,7 @@ import com.example.location.LocationValidator
 import com.example.location.RawGpsFix
 import com.example.model.GpsStatus
 import com.example.model.JourneyStatus
+import com.example.model.NotificationInterval
 import com.example.model.TransportMode
 import com.example.model.ValidationRejectionReason
 import com.example.model.UserPreferences
@@ -35,6 +36,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+internal fun notificationIntervalBucket(
+    totalDurationMs: Long,
+    interval: NotificationInterval
+): Long {
+    if (totalDurationMs <= 0L) return 0L
+    return totalDurationMs / (interval.minutes * 60_000L)
+}
 
 class TrackingCoordinator(
     private val appContext: Context,
@@ -61,6 +70,7 @@ class TrackingCoordinator(
     private var gpsAcquisitionStartedAtMs: Long = 0L
     private var lastPersistedSeconds: Long = 0L
     private var lastMinuteBucket: Long = 0L
+    private var lastNotificationBucket: Long = 0L
     private var customName: String = ""
     private var breakNextRouteSegment: Boolean = false
     private var lastRecordedRouteTimestampMs: Long? = null
@@ -75,10 +85,17 @@ class TrackingCoordinator(
     init {
         scope.launch {
             settingsRepository.preferencesFlow.collect { prefs ->
-                val prevProfile = currentPreferences.gpsProfile
+                val previous = currentPreferences
                 currentPreferences = prefs
-                if (_state.value.isActive && prevProfile != prefs.gpsProfile) {
+                if (_state.value.isActive && previous.gpsProfile != prefs.gpsProfile) {
                     notifyServiceProfileUpdated()
+                }
+                if (_state.value.isActive && previous.notificationInterval != prefs.notificationInterval) {
+                    lastNotificationBucket = notificationIntervalBucket(
+                        _state.value.totalDurationMs,
+                        prefs.notificationInterval
+                    )
+                    updateNotificationNow()
                 }
             }
         }
@@ -247,6 +264,7 @@ class TrackingCoordinator(
                 lastRawFix = null
                 lastPersistedSeconds = journey.totalDurationMs / 1000L
                 lastMinuteBucket = journey.totalDurationMs / 60_000L
+                lastNotificationBucket = notificationIntervalBucket(journey.totalDurationMs, currentPreferences.notificationInterval)
                 customName = journey.name
 
                 val latestMode = activeSegments.lastOrNull()?.transportMode ?: journey.transportMode
@@ -848,13 +866,20 @@ class TrackingCoordinator(
                 WidgetUpdater.refreshWidgets(appContext, updated)
             }
 
-            // 1-minute tick for Notification update & TTS announcement
+            // The ongoing notification refresh interval is user-configurable.
+            val notificationBucket = notificationIntervalBucket(
+                updated.totalDurationMs,
+                currentPreferences.notificationInterval
+            )
+            if (notificationBucket > lastNotificationBucket && notificationBucket >= 1L) {
+                lastNotificationBucket = notificationBucket
+                updateNotificationNow()
+            }
+
+            // TTS remains on its PRD-defined one-minute cadence, independently of notification refresh.
             val minuteBucket = updated.totalDurationMs / 60_000L
             if (minuteBucket > lastMinuteBucket && minuteBucket >= 1L) {
                 lastMinuteBucket = minuteBucket
-                // The ongoing notification is part of the required location FGS
-                // contract and must stay current regardless of optional notification prefs.
-                updateNotificationNow()
                 ttsManager.announceMinuteUpdate(
                     preferences = currentPreferences,
                     status = updated.status,
@@ -949,6 +974,7 @@ class TrackingCoordinator(
         gpsAcquisitionStartedAtMs = startTimeMs
         lastPersistedSeconds = 0L
         lastMinuteBucket = 0L
+        lastNotificationBucket = 0L
         customName = journeyName
         breakNextRouteSegment = false
         lastRecordedRouteTimestampMs = null
