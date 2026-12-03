@@ -83,8 +83,16 @@ class FusedLocationTracker(private val context: Context) {
             }
         }
         activeCallback = callback
-        runCatching {
+        try {
             fusedClient.requestLocationUpdates(request, callback, Looper.getMainLooper())
+                .addOnFailureListener {
+                    if (activeCallback === callback) {
+                        activeCallback = null
+                    }
+                }
+        } catch (_: SecurityException) {
+            // Permission may be revoked between the coordinator preflight and provider request.
+            activeCallback = null
         }
 
         // Fused Location Provider is the sole sample source. A second direct GPS
