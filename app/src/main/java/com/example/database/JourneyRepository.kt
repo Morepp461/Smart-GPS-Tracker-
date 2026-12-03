@@ -31,10 +31,25 @@ fun JourneyDetails.hasRouteGapBefore(
 ): Boolean {
     if (previous == null) return false
     if (current.timestampMs - previous.timestampMs > ROUTE_GAP_THRESHOLD_MS) return true
-    return segments.any { segment ->
+    val crossedPause = segments.any { segment ->
         (segment.segmentType == "PAUSED_MANUAL" || segment.segmentType == "PAUSED_AUTO") &&
             segment.startTimestampMs >= previous.timestampMs &&
             (segment.endTimestampMs ?: Long.MAX_VALUE) <= current.timestampMs
+    }
+    if (crossedPause) return true
+
+    // Recovery closes the previous ACTIVE interval and opens a new adjacent
+    // ACTIVE interval with the same mode. That boundary marks an interruption
+    // even when the device was unavailable for less than the GPS-gap threshold.
+    return segments.zipWithNext().any { (before, after) ->
+        before.segmentType == "ACTIVE" &&
+            after.segmentType == "ACTIVE" &&
+            before.endTimestampMs != null &&
+            before.endTimestampMs == after.startTimestampMs &&
+            before.transportMode == after.transportMode &&
+            before.customModeName == after.customModeName &&
+            previous.timestampMs <= before.endTimestampMs &&
+            current.timestampMs >= after.startTimestampMs
     }
 }
 
