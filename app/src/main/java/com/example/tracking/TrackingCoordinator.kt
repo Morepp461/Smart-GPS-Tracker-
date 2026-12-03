@@ -464,8 +464,6 @@ class TrackingCoordinator(
                 isValid = validation.isValid,
                 rejectionReason = validation.rejectionReason?.name
             )
-            repository.insertSample(sampleEntity)
-
             val autoAction = autoPauseController.onSampleEvaluated(
                 currentStatus = cur.status,
                 isMovingSample = validation.isMovingSample,
@@ -493,13 +491,21 @@ class TrackingCoordinator(
                 timer.setMoving(validation.isMovingSample)
             }
 
-            val newDistance = if (validation.isValid && updatedStatus == JourneyStatus.TRACKING) {
+            // Store accepted samples only when they belong to the recorded route.
+            // Invalid samples remain available for diagnostics, but valid samples
+            // during an auto-paused interval are not treated as journey movement.
+            val recordRouteFix = validation.isValid &&
+                (cur.status == JourneyStatus.TRACKING || updatedStatus == JourneyStatus.TRACKING)
+            if (!validation.isValid || recordRouteFix) {
+                repository.insertSample(sampleEntity)
+            }
+
+            val newDistance = if (recordRouteFix && updatedStatus == JourneyStatus.TRACKING) {
                 cur.totalDistanceMeters + validation.distanceAddedMeters
             } else {
                 cur.totalDistanceMeters
             }
 
-            val recordRouteFix = validation.isValid && updatedStatus == JourneyStatus.TRACKING
             val newRoutePoints = if (recordRouteFix) {
                 if (startLat == null) {
                     startLat = fix.latitude
@@ -556,7 +562,7 @@ class TrackingCoordinator(
                 maxSpeedKmh = newMaxSpeed,
                 currentAltitudeMeters = fix.altitudeMeters ?: cur.currentAltitudeMeters,
                 estimatedCaloriesKcal = calories,
-                validSampleCount = cur.validSampleCount + if (validation.isValid) 1 else 0,
+                validSampleCount = cur.validSampleCount + if (recordRouteFix) 1 else 0,
                 rejectedSampleCount = cur.rejectedSampleCount + if (!validation.isValid) 1 else 0,
                 routePoints = newRoutePoints,
                 lastFixLatitude = lastValidLat ?: fix.latitude,
