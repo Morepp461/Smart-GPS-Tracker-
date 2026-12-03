@@ -194,10 +194,6 @@
     <string name="tts_status_ready">Mesin suara siap.</string>
     <string name="tts_status_unavailable">Mesin TTS atau bahasa suara yang dipilih tidak tersedia di perangkat ini.</string>
 
-    <string name="section_notifications">Notifikasi</string>
-    <string name="setting_notif_enable">Pembaruan Notifikasi Tiap 1 Menit</string>
-    <string name="setting_notif_desc">Pertahankan notifikasi aktif berisi stopwatch, jarak, dan kontrol cepat.</string>
-
     <string name="section_privacy_device">Privasi &amp; Keandalan Perangkat</string>
     <string name="privacy_notice">100% penyimpanan lokal. Tanpa akun, tanpa iklan, dan nol unggahan lokasi.</string>
     <string name="battery_optimization_title">Penghemat Baterai &amp; Batasan OEM</string>
