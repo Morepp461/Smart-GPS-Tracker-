@@ -975,25 +975,25 @@ Catat perangkat, Android version, build version, tanggal, skenario, hasil, dan b
 Urutan prioritas kerja:
 
 ## P0 — Privacy/data safety blocker
-- [ ] GAP-01: Backup policy untuk data perjalanan.
+- [~] GAP-01: Backup policy untuk data perjalanan. Source policy updated; awaiting automated and device verification.
 - [ ] Verifikasi tidak ada network transmission data journey.
 - [ ] Pastikan export manual tidak mengunggah data.
 
 ## P1 — Core reliability dan data integrity
-- [ ] GAP-02: Precise vs approximate permission.
-- [ ] GAP-03: GPS readiness sebelum Start.
-- [ ] GAP-04: Room migration.
-- [ ] GAP-05: Delete All Data dan active session.
-- [ ] GAP-06: Calories per segment.
-- [ ] GAP-07: Statistik per moda.
+- [~] GAP-02: Precise vs approximate permission. Precise permission is now required in UI and tracker preflight.
+- [~] GAP-03: GPS readiness sebelum Start. Start is guarded by precise permission and enabled location services.
+- [~] GAP-04: Room migration. Removed the empty migration placeholder and enabled schema export; migration QA remains.
+- [~] GAP-05: Delete All Data dan active session. Delete-all now stops service and clears session, notification, widget and local data state.
+- [~] GAP-06: Calories per segment. Added active-segment estimate and tests; validation pending.
+- [~] GAP-07: Statistik per moda. Filters and aggregates now use active journey segments; tests added.
 - [ ] GAP-10: WakeLock/service lifecycle.
-- [ ] GAP-11: Gradle Wrapper/reproducible build.
-- [ ] GAP-13: Test coverage dan CI.
+- [~] GAP-11: Gradle Wrapper/reproducible build. CI now generates and commits the canonical wrapper; awaiting workflow result.
+- [~] GAP-13: Test coverage dan CI. Added timestamp, mode, calories, delete-all and PDF tests plus Android CI workflow.
 - [ ] Seluruh PHASE 2 sampai PHASE 5.
 
 ## P2 — Feature correctness, usability, dan release quality
-- [ ] GAP-08: GPS fallback/dead code.
-- [ ] GAP-09: PDF multi-page dan test aktual.
+- [~] GAP-08: GPS fallback/dead code. Removed the duplicate direct GPS listener; Fused Location Provider is the sole sample source.
+- [~] GAP-09: PDF multi-page dan test aktual. Added paginated report layout and long-notes generator test; test run pending.
 - [ ] GAP-12: Final application identity.
 - [ ] GAP-14: Full UI/UX audit.
 - [ ] Seluruh PHASE 6 sampai PHASE 10.
@@ -1133,3 +1133,42 @@ Kerjakan secara berurutan:
 Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menambah scope tanpa persetujuan, jangan membuat data palsu, dan jangan mengklaim pengujian yang belum dilakukan.
 
 **Tujuan akhir: Smart GPS Tracker yang benar-benar berfungsi sebagai GPS journey tracker Android, akurat sejauh data dan perangkat memungkinkan, stabil dalam batasan Android, menjaga privasi data perjalanan, dan memenuhi seluruh PRD.**
+
+
+---
+
+# 13. Execution checkpoint — 2026-12-03
+
+**Active work branch:** `fix/prd-aligned-hardening`  
+**Product source of truth:** `public/assets/aistudio/Smart_GPS_Tracker_PRD_06ce8e98.md`  
+**Backlog:** this `point.md`
+
+## Source changes applied in this execution
+
+- Disabled Android automatic backup and added explicit exclusions for cloud backup and device-to-device transfer of app data.
+- Changed location readiness to require precise location; approximate-only permission no longer qualifies as ready for GPS route tracking.
+- Added a GPS/location-services preflight before a new journey can be created.
+- Removed the parallel direct GPS listener to prevent duplicate location samples; Fused Location Provider remains the single location sample source.
+- Added future-timestamp rejection and a GPS-unavailable state after prolonged acquisition without a fix.
+- Removed the empty Room migration placeholder and enabled Room schema export configuration.
+- Added safe Delete All Data orchestration that stops tracking, clears notifications and widgets, clears the active journey pointer, then deletes local journey records.
+- Added segment-based calorie estimation and mode-aware filtering/aggregate statistics.
+- Reworked PDF export to paginate long notes instead of silently truncating them.
+- Added unit/Robolectric tests for multi-mode calories, mode aggregates, future timestamps, PDF generation, and journey delete cascade.
+- Added Android CI for JDK/SDK setup, Gradle Wrapper generation, Room schema snapshot persistence, unit/Robolectric tests, lint, debug APK build, and artifact upload.
+
+## Verification status
+
+- [~] Source edits are committed to the working branch.
+- [~] Automated tests have been added but are not marked DONE until CI actually executes them successfully.
+- [~] CI workflow has been added; current workflow execution must complete before build/test/lint can be marked DONE.
+- [ ] Verify generated `gradlew`, `gradlew.bat`, and `gradle-wrapper.jar` are committed.
+- [ ] Verify generated Room schema JSON is committed.
+- [ ] Verify clean debug build, unit/Robolectric tests, lint, and APK artifact.
+- [ ] Review and resolve every compile/test/lint finding.
+- [ ] Complete the remaining Phase 0–10 tasks.
+- [ ] Perform physical Android QA for GPS, background service, notifications, TTS, widgets, reboot recovery, battery behavior, and exports.
+- [ ] Finalize applicationId/package identity only after the project owner chooses the public identity; the temporary current ID has intentionally not been changed without approval.
+- [ ] Build and verify a signed release APK using valid release signing credentials.
+
+**Do not mark this project production-ready from this checkpoint.** The source changes above are implementation progress, not proof of a fully validated release. Continue from this checkpoint and preserve the PRD scope.
