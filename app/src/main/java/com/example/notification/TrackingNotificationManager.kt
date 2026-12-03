@@ -61,7 +61,7 @@ class TrackingNotificationManager(private val context: Context) {
         totalDurationMs: Long,
         distanceMeters: Double,
         currentSpeedKmh: Double?,
-        averageSpeedKmh: Double
+        averageSpeedKmh: Double?
     ): Notification {
         ensureChannels(language)
         val resCtx = LocaleHelper.localizedContext(context, language)
@@ -81,7 +81,7 @@ class TrackingNotificationManager(private val context: Context) {
         val currentSpeedText = currentSpeedKmh?.let {
             "${Formatters.formatSpeedKmh(it)} $speedUnit"
         } ?: unavailable
-        val avgSpeedText = "${Formatters.formatSpeedKmh(averageSpeedKmh)} $speedUnit"
+        val avgSpeedText = averageSpeedKmh?.let { "${Formatters.formatSpeedKmh(it)} $speedUnit" } ?: unavailable
 
         val title = "${resCtx.getString(R.string.app_name)} • $statusLabel"
         val summaryLine = "$durationText  •  $distanceText"
