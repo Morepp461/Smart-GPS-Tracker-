@@ -45,6 +45,14 @@ class TrackingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Notification actions can recreate a service after Android has killed
+        // the process. Never leave an idle, non-foreground service or WakeLock
+        // behind when the in-memory tracking session no longer exists.
+        if (intent?.action != null && !app.trackingCoordinator.state.value.isActive) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
         when (intent?.action) {
             ACTION_START -> {
                 promoteToForeground()
