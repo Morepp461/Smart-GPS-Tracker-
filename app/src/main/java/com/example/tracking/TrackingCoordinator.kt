@@ -658,6 +658,27 @@ class TrackingCoordinator(
         }
     }
 
+    /**
+     * Clears local journey data without leaving a running service, notification,
+     * widget state, or persisted active-journey pointer behind.
+     */
+    suspend fun deleteAllDataSafely() {
+        mutex.withLock {
+            if (_state.value.isActive) {
+                timer.stop()
+            }
+            locationTracker.stopUpdates()
+            stopForegroundTrackingService()
+            settingsRepository.setActiveJourneyId(null)
+            notificationManager.cancelTrackingNotification()
+            notificationManager.cancelRecoveryNotification()
+            repository.deleteAllData()
+            _state.value = ActiveTrackingState()
+            _interruptedSession.value = null
+            WidgetUpdater.refreshWidgets(appContext, _state.value)
+        }
+    }
+
     fun getPreferencesSnapshot(): UserPreferences = currentPreferences
 
     private fun resetInternalSession(
