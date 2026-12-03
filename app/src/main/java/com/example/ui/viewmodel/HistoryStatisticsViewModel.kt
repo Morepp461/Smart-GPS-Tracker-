@@ -73,8 +73,9 @@ class HistoryStatisticsViewModel(application: Application) : AndroidViewModel(ap
 
     val aggregateStatistics: StateFlow<AggregateStatistics> = combine(
         completedJourneys,
-        repository.allSegments
-    ) { list, segments ->
+        repository.allSegments,
+        repository.allSamples
+    ) { list, segments, samples ->
         if (list.isEmpty()) {
             AggregateStatistics()
         } else {
@@ -84,7 +85,7 @@ class HistoryStatisticsViewModel(application: Application) : AndroidViewModel(ap
             val avgMoving = DistanceCalculator.calculateAverageSpeedKmh(totalDist, totalMoving)
             val maxSpd = list.maxOf { it.maxSpeedKmh }
             val cals = list.sumOf { it.estimatedCaloriesKcal }
-            val modeMetrics = JourneyModeStatistics.calculate(list, segments)
+            val modeMetrics = JourneyModeStatistics.calculate(list, segments, samples)
             AggregateStatistics(
                 journeyCount = list.size,
                 totalDistanceMeters = totalDist,
