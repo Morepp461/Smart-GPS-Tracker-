@@ -1362,3 +1362,6 @@ The critical implementation areas were rechecked at source level:
 - [ ] Owner package identity and release signing credentials remain release gates.
 
 **Status:** SOURCE FIXES IMPLEMENTED — CURRENT-HEAD CI AND DEVICE REGRESSION QA PENDING. Do not mark the app production-ready or merge to main until the remaining acceptance gates are satisfied.
+
+- [x] Diagnosed Robolectric CI failure from downloaded HTML report: Maven Central returned HTTP 429 at repo1.maven.org for `android-all-instrumented` before Robolectric test class setup. Configured Robolectric test runtime to use `https://repo.maven.apache.org/maven2` instead.
+- [ ] Re-run current-head CI after Maven endpoint change; verify all Robolectric test methods execute and pass.
