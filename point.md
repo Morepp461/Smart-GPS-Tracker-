@@ -1314,3 +1314,51 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 4. Owner approves final `applicationId` and supplies release signing credentials before signed production release.
 
 **Do not mark production-ready or merge to `main` until the physical-device QA and owner-controlled release identity/signing gates are complete.**
+
+
+---
+
+# 19. Regression audit — 2026-12-04
+
+## User-reported release-blocking defects
+
+1. Dark theme rendered default text in black on dark surfaces.
+2. App crashed after changing theme and language, then navigating from Settings back to Home.
+
+## Source-level root cause and fixes
+
+- **Confirmed dark-theme defect:** the root app content had no theme-aware LocalContentColor owner. The top-level Scaffold used a transparent container, so Text composables without an explicit color could inherit Compose's default black content color. SmartGpsTrackerTheme now wraps its entire content in a full-size Material 3 Surface with colorScheme.background and colorScheme.onBackground. Nested Material components continue to provide their own semantic content colors.
+- **Locale configuration hardening:** MainActivity now provides both the localized Context and its matching LocalConfiguration. This keeps Compose resource resolution synchronized with the selected in-app language rather than changing only the context.
+- **Map context lifecycle hardening:** RouteMapView now keys its remembered OSMDroid MapView to the localized Context, so a language/configuration change cannot retain a view constructed from an obsolete configuration context. Existing lifecycle observer cleanup remains in place.
+- **Regression tests added:** Robolectric test verifies default content color is light in Dark mode and dark in Light mode. Android instrumentation test exercises Settings → Dark/English → Home → Light/Indonesian → Home → System defaults, and asserts the actual localized section title changes.
+
+## Full source audit performed
+
+Reviewed the PRD and current point.md, enumerated all 39 Kotlin production source files, and performed a source scan for unfinished markers (TODO, FIXME, NotImplemented, and empty catch blocks). No such unfinished markers were found in the scanned source files. This is a source audit only, not proof that every feature passes device QA.
+
+The critical implementation areas were rechecked at source level:
+- Tracking coordinator: start/recovery, pause/resume, mode boundaries, stop/save, GPS sample processing, one-second timer/checkpoint, notification cadence, TTS cadence, provider changes, and delete-all orchestration.
+- Foreground service: foreground promotion, GPS callbacks, timer loop, wake-lock renewal/release, and service destruction.
+- GPS: precise permission, provider readiness, adaptive sampling, request failure handling, and callback cleanup.
+- Timer: monotonic accumulation and separate moving/stopped/manual-pause/auto-pause accounting.
+- Local storage: Room schema version 1, foreign-key/cascade schema, repository transactions, and local-only data handling.
+- UI: shared theme, glass cards, all primary screens, navigation, locale resources, and route-map lifecycle.
+- Export: GPX, CSV, multi-page PDF, and share image implementations.
+- Widgets: small/large Glance widget implementations and update path.
+
+## Verification state after this audit
+
+- [x] Confirmed and fixed root default-content-color inheritance for Dark and Light themes.
+- [x] Added matching Compose LocalConfiguration for the selected in-app locale.
+- [x] Keyed OSMDroid MapView lifetime to the active localized Context.
+- [x] Added Robolectric theme contrast regression test.
+- [x] Added Android instrumentation regression test for repeated theme/language changes and navigation back to Home, including assertions that UI strings actually switch language.
+- [ ] Current-head CI must pass unit/Robolectric, lint, APK assembly, wrapper/schema checks, and Android instrumentation before the new build is accepted.
+- [ ] Emulator infrastructure failure from run 47227210810 must be distinguished from an assertion failure; that run's emulator reached boot-complete but Android system services returned Broken pipe and adb exited 224 before test execution.
+- [ ] Inspect all newly generated test reports and lint findings from the latest commit.
+- [ ] Install the new APK on the target physical Android device and verify Dark/Light/System contrast, language switching, Settings-to-Home navigation, and repeated app relaunch.
+- [ ] If the navigation crash remains on-device, capture the Android crash stack trace (exception + Caused by chain) and fix the exact runtime failure; the supplied screen recording shows the system crash dialog but not its stack trace.
+- [ ] Complete all existing physical-device acceptance gates from Sections 16–18: GPS accuracy/drift, screen-off/background tracking, OEM battery behavior, notification interval timing/actions, TTS, auto/manual pause-resume, process death/reboot recovery, widgets, and export/share.
+- [ ] Owner package identity and release signing credentials remain release gates.
+
+**Status:** SOURCE FIXES IMPLEMENTED — CURRENT-HEAD CI AND DEVICE REGRESSION QA PENDING. Do not mark the app production-ready or merge to main until the remaining acceptance gates are satisfied.
