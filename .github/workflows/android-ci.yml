@@ -96,8 +96,6 @@ jobs:
     name: PDF export instrumentation test
     runs-on: ubuntu-latest
     timeout-minutes: 35
-    env:
-      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -131,7 +129,10 @@ jobs:
           emulator-boot-timeout: 1200
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
           disable-animations: true
-          script: ./gradlew :app:connectedDebugAndroidTest --no-daemon --no-configuration-cache --stacktrace
+          script: |
+            adb shell settings put global package_verifier_enable 0
+            adb shell settings put global verifier_verify_adb_installs 0
+            ./gradlew :app:connectedDebugAndroidTest --no-daemon --no-configuration-cache --stacktrace
 
       - name: Upload instrumentation reports
         if: always()
