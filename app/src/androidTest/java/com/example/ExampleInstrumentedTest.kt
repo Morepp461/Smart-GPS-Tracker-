@@ -39,6 +39,13 @@ class ExampleInstrumentedTest {
     composeTestRule.onNodeWithTag("nav_settings").performClick()
     composeTestRule.waitForIdle()
 
+    // Force a known starting locale so this verifies a real resource configuration change.
+    composeTestRule.onNodeWithTag("lang_indonesian_option").performClick()
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithText("Tampilan & Bahasa").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNodeWithText("Tampilan & Bahasa").assertIsDisplayed()
+
     composeTestRule.onNodeWithTag("theme_dark_option").performClick()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("lang_english_option").performClick()
