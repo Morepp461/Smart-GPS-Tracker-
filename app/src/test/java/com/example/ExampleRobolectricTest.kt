@@ -34,9 +34,8 @@ class ExampleRobolectricTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun `theme provides readable default content colors in dark and light modes`() {
+    fun `dark theme provides readable default content color`() {
         var observedColor: Color? = null
-
         composeRule.setContent {
             SmartGpsTrackerTheme(themeMode = AppThemeMode.DARK) {
                 observedColor = LocalContentColor.current
@@ -44,7 +43,11 @@ class ExampleRobolectricTest {
         }
         composeRule.waitForIdle()
         assertEquals(DarkTextPrimary, observedColor)
+    }
 
+    @Test
+    fun `light theme provides readable default content color`() {
+        var observedColor: Color? = null
         composeRule.setContent {
             SmartGpsTrackerTheme(themeMode = AppThemeMode.LIGHT) {
                 observedColor = LocalContentColor.current
