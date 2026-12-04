@@ -17,7 +17,7 @@ android {
   }
 
   defaultConfig {
-    applicationId = "com.aistudio.smartgpstracker.mrxqkp"
+    applicationId = "id.morepp.smartgpstracker"
     minSdk = 24
     targetSdk = 36
     versionCode = 1
