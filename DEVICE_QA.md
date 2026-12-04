@@ -41,6 +41,7 @@ This checklist is required before calling the first release production-ready. Au
 - [ ] Start a new journey, then switch to another app.
 - [ ] Lock the screen for several minutes.
 - [ ] Confirm the ongoing notification remains visible and updates on its configured interval.
+- [ ] Verify each approved interval: 1, 5, 10, 30, and 60 minutes. Changing the interval during an active journey must refresh the existing notification immediately, then follow the newly selected cadence.
 - [ ] Confirm Pause/Resume, Stop, and Open actions work from the notification.
 - [ ] Confirm timer and GPS recording continue after unlocking.
 - [ ] Repeat with Battery Saver enabled and record any OEM warning or interruption.
@@ -49,7 +50,7 @@ This checklist is required before calling the first release production-ready. Au
 
 - [ ] Enable TTS and run Test Voice in Indonesian.
 - [ ] Run Test Voice in English.
-- [ ] During a journey, verify a minute update is spoken when voice and audio conditions permit.
+- [ ] During a journey, verify a minute update is spoken when voice and audio conditions permit, regardless of the selected visual-notification interval.
 - [ ] Disable TTS and confirm visual notifications still update.
 - [ ] Verify TTS does not overlap itself and is suppressed during an active phone call or blocked audio state.
 
