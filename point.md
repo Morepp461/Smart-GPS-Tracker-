@@ -1400,7 +1400,7 @@ Bagian ini memperbarui temuan audit awal berdasarkan source pada branch `fix/sma
 - Automated run sebelumnya pada commit `34de1142ce36245347bca7133a3b391379550184` mencatat 37 unit/Robolectric tests lulus, lint sukses, dan debug APK berhasil dibuat.
 - Run `47256718106` kemudian gagal pada instrumentation karena emulator API 35 tidak merespons perintah ADB, dilaporkan sebagai `Unknown API Level` dan `No compatible devices connected`. Ini kegagalan emulator CI, bukan bukti test PDF lulus atau gagal pada assertion.
 - Opsi emulator CI telah diubah dengan menghapus `-accel off` agar runner dapat memakai akselerasi yang tersedia. Run pada head terbaru wajib diperiksa sebelum merge.
-- Workflow `.github/workflows/android-release.yml` ditambahkan untuk membangun dan memverifikasi signed release APK menggunakan repository secrets. Workflow akan berhenti dengan pesan eksplisit jika signing secrets belum tersedia.
+- Panduan signing permanen tersedia di `RELEASE_SIGNING.md`. Workflow signed-release belum diaktifkan pada branch ini; penambahannya ditunda sampai physical-device QA selesai dan PR masuk ke default branch, agar tidak menambah workflow check yang belum dapat dijalankan pada branch kerja.
 - **Belum ada release APK signed yang dapat didistribusikan.** Signing key harus dibuat dan disimpan oleh pemilik proyek melalui GitHub repository secrets; jangan pernah commit ke repository atau mengirim password/key lewat chat.
 
 ## 5.3 Gate yang masih terbuka
@@ -1410,7 +1410,7 @@ Bagian ini memperbarui temuan audit awal berdasarkan source pada branch `fix/sma
 - [ ] Uji GPS fisik, kualitas sinyal, drift, akurasi, multi-mode, dan jarak pada rute nyata.
 - [ ] Uji screen-off/background, notification actions, TTS, widget, reboot recovery, battery saver, dan pembatasan OEM.
 - [ ] Uji seluruh export pada perangkat nyata dan aplikasi pembaca file.
-- [ ] Pemilik proyek menambahkan signing secrets dan menjalankan workflow release.
+- [ ] Setelah physical-device QA dan workflow release tersedia di default branch, pemilik proyek menambahkan signing secrets dan menjalankan workflow release.
 - [ ] Instal dan verifikasi signed release APK pada perangkat nyata.
 - [ ] Tutup PR setelah seluruh gate yang dapat diuji lulus; jangan merge hanya karena debug APK berhasil dibuat.
 
