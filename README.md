@@ -2,6 +2,7 @@
 
 **Developer:** Morepp  
 **Platform:** Native Android (Kotlin + Jetpack Compose)  
+**Android application ID:** `id.morepp.smartgpstracker`  
 **Monetization:** 100% Free, Zero Ads, Zero Cloud Tracking
 
 ## Overview
@@ -41,7 +42,7 @@ gradlew.bat :app:lintDebug
 gradlew.bat :app:assembleRelease
 ```
 
-The release build requires a valid signing keystore. Keep signing credentials outside version control and provide them through `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD`. The configured release key alias is `upload`. Debug APKs are signed with the repository's shared development-only `debug.keystore` so successive debug builds can update the same installation. This key is not for release signing.
+The release build requires a valid signing keystore. Keep signing credentials outside version control and provide them through `KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD`, and optionally `KEY_ALIAS` (defaults to `upload`). Never share signing credentials in chat or commit them to the repository. The GitHub Actions release workflow expects the protected repository secrets `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`, and optionally `KEY_ALIAS`. Debug APKs are signed with the repository's shared development-only `debug.keystore` so successive debug builds can update the same installation. This key is not for release signing.
 
 ## CSV Export Schema
 
