@@ -1422,3 +1422,11 @@ Status ini tidak menyatakan aplikasi sudah siap produksi. Semua hasil yang memer
 - Configurable ongoing-notification cadence (1, 5, 10, 30, or 60 minutes) is retained because it is an owner-approved requirement in repository PRD Section 28. Default remains one minute; TTS remains independently scheduled every minute.
 - Share Image failures now surface an error toast instead of silently swallowing the error. The ViewModel also catches failures from both image generation and launching the Android share sheet.
 - Android CI runs on pull requests and pushes to `main`; feature-branch push runs are intentionally disabled to avoid duplicate CI executions for each PR commit. Documentation-only updates to README, point.md, DEVICE_QA.md, and RELEASE_SIGNING.md do not trigger Android builds.
+
+
+## 5.5 Current-head CI dependency throttling — 2026-12-04
+
+- CI run `47267137393` compiled Kotlin successfully, but the Robolectric suite reported 30 tests completed and two class setup failures before assertions. The downloaded verification report identifies HTTP 429 while fetching `org.robolectric:android-all-instrumented:16-robolectric-13921718-i7` from `repo.maven.apache.org`.
+- The configured Robolectric runtime repository is being moved to the Google Cloud Storage Maven Central mirror to avoid the current Central rate limit. This is a CI dependency-resolution change, not a test assertion fix.
+- [ ] Re-run current-head CI and verify all unit/Robolectric tests execute and pass; inspect reports for any remaining assertion failures.
+- [ ] Confirm the independent PDF instrumentation job completes and its assertions pass.

@@ -71,11 +71,11 @@ android {
     unitTests {
       isIncludeAndroidResources = true
       // Robolectric's default repo1.maven.org endpoint is rate-limiting CI (HTTP 429).
-      // Use Maven Central's canonical host for the Android SDK runtime artifact.
+      // Use the Google Cloud Storage Maven Central mirror because repo1 and repo.maven.apache.org returned HTTP 429 in CI.
       all { testTask ->
         testTask.systemProperty(
           "robolectric.dependency.repo.url",
-          "https://repo.maven.apache.org/maven2"
+          "https://maven-central.storage-download.googleapis.com/maven2/"
         )
       }
     }
