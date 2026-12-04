@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
-      KEYSTORE_PATH: ${{ runner.temp }}/smart-gps-release.jks
+      KEYSTORE_PATH: ${{ github.workspace }}/.smart-gps-release.jks
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
       STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
