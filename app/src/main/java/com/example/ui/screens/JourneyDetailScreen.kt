@@ -59,6 +59,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.database.JourneyEntity
+import com.example.database.JourneyDetails
+import com.example.database.recordedRouteSamples
+import com.example.database.hasRouteGapBefore
 import com.example.database.JourneySegmentEntity
 import com.example.database.LocationSampleEntity
 import com.example.map.RouteMapView
@@ -177,16 +180,21 @@ fun JourneyDetailScreen(
                 Text(stringResource(R.string.unavailable))
             }
         } else {
-            val validSamples = remember(samples) { samples.filter { it.isValid } }
-            val routePoints = remember(validSamples) {
-                validSamples.map {
+            val routeDetails = remember(journey, samples, segments) {
+                JourneyDetails(journey, samples, segments)
+            }
+            val validSamples = remember(routeDetails) { routeDetails.recordedRouteSamples() }
+            val routePoints = remember(validSamples, routeDetails) {
+                validSamples.mapIndexed { index, sample ->
+                    val previous = validSamples.getOrNull(index - 1)
                     RoutePoint(
-                        latitude = it.latitude,
-                        longitude = it.longitude,
-                        timestampMs = it.timestampMs,
-                        altitudeMeters = it.altitudeMeters,
-                        speedKmh = it.speedMps?.let { mps -> mps * 3.6 },
-                        accuracyMeters = it.horizontalAccuracyMeters
+                        latitude = sample.latitude,
+                        longitude = sample.longitude,
+                        timestampMs = sample.timestampMs,
+                        altitudeMeters = sample.altitudeMeters,
+                        speedKmh = sample.speedMps?.let { mps -> mps * 3.6 },
+                        accuracyMeters = sample.horizontalAccuracyMeters,
+                        isGapBefore = routeDetails.hasRouteGapBefore(sample, previous)
                     )
                 }
             }
@@ -269,11 +277,17 @@ fun JourneyDetailScreen(
                         )
                         MetricStatTile(
                             label = stringResource(R.string.metric_max_speed),
-                            value = Formatters.formatSpeedKmh(journey.maxSpeedKmh),
-                            unit = unitKmh,
+                            value = Formatters.formatSpeedKmh(journey.maxSpeedKmh.takeIf { it > 0.0 }, unavailable),
+                            unit = if (journey.maxSpeedKmh > 0.0) unitKmh else null,
                             modifier = Modifier.weight(1f)
                         )
                     }
+
+                    Text(
+                        text = stringResource(R.string.time_categories_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -281,14 +295,24 @@ fun JourneyDetailScreen(
                     ) {
                         MetricStatTile(
                             label = stringResource(R.string.metric_avg_speed_moving),
-                            value = Formatters.formatSpeedKmh(journey.averageSpeedMovingKmh),
-                            unit = unitKmh,
+                            value = Formatters.formatSpeedKmh(
+                                journey.averageSpeedMovingKmh.takeIf {
+                                    journey.totalDistanceMeters > 0.0 && journey.movingTimeMs > 1_000L
+                                },
+                                unavailable
+                            ),
+                            unit = if (journey.totalDistanceMeters > 0.0 && journey.movingTimeMs > 1_000L) unitKmh else null,
                             modifier = Modifier.weight(1f)
                         )
                         MetricStatTile(
                             label = stringResource(R.string.metric_avg_speed_total),
-                            value = Formatters.formatSpeedKmh(journey.averageSpeedTotalKmh),
-                            unit = unitKmh,
+                            value = Formatters.formatSpeedKmh(
+                                journey.averageSpeedTotalKmh.takeIf {
+                                    journey.totalDistanceMeters > 0.0 && journey.totalDurationMs > 1_000L
+                                },
+                                unavailable
+                            ),
+                            unit = if (journey.totalDistanceMeters > 0.0 && journey.totalDurationMs > 1_000L) unitKmh else null,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -387,7 +411,13 @@ fun JourneyDetailScreen(
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(Modifier.width(8.dp))
-                                        Text("$modeName (${seg.segmentType})", style = MaterialTheme.typography.bodyMedium)
+                                        val segmentLabel = when (seg.segmentType) {
+                                    "ACTIVE" -> stringResource(R.string.segment_active)
+                                    "PAUSED_MANUAL" -> stringResource(R.string.segment_paused_manual)
+                                    "PAUSED_AUTO" -> stringResource(R.string.segment_paused_auto)
+                                    else -> seg.segmentType
+                                }
+                                Text("$modeName ($segmentLabel)", style = MaterialTheme.typography.bodyMedium)
                                     }
                                     val startT = Formatters.formatTimeOnly(seg.startTimestampMs, locale)
                                     val endT = seg.endTimestampMs?.let { Formatters.formatTimeOnly(it, locale) } ?: "-"

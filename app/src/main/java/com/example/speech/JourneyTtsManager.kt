@@ -1,7 +1,11 @@
 package com.example.speech
 
+import android.annotation.SuppressLint
+import android.app.NotificationManager
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -22,6 +26,15 @@ enum class TtsEngineStatus {
     READY,
     LANGUAGE_UNAVAILABLE,
     ENGINE_UNAVAILABLE
+}
+
+internal fun shouldAnnounceMinuteUpdate(
+    preferences: UserPreferences,
+    status: JourneyStatus
+): Boolean {
+    if (!preferences.ttsEnabled) return false
+    val isPaused = status == JourneyStatus.PAUSED_MANUAL || status == JourneyStatus.PAUSED_AUTO
+    return !isPaused || preferences.ttsSpeakOnPause
 }
 
 class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListener {
@@ -45,6 +58,14 @@ class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListe
         if (status != TextToSpeech.SUCCESS) {
             _engineStatus.value = TtsEngineStatus.ENGINE_UNAVAILABLE
             return
+        }
+        runCatching {
+            tts?.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
         }
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
@@ -99,11 +120,10 @@ class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListe
         totalDurationMs: Long,
         distanceMeters: Double,
         currentSpeedKmh: Double?,
-        averageSpeedKmh: Double
+        averageSpeedKmh: Double?
     ) {
-        if (!preferences.ttsEnabled) return
-        if (status == JourneyStatus.PAUSED_MANUAL && !preferences.ttsSpeakOnPause) return
-        if (isPhoneCallActive()) return
+        if (!shouldAnnounceMinuteUpdate(preferences, status)) return
+        if (isAudioOutputBlocked()) return
 
         val engine = tts ?: return
         if (_engineStatus.value == TtsEngineStatus.ENGINE_UNAVAILABLE) return
@@ -127,7 +147,7 @@ class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListe
     }
 
     fun testVoice(language: TtsLanguage): Boolean {
-        if (isPhoneCallActive()) return false
+        if (isAudioOutputBlocked()) return false
         val engine = tts ?: return false
         applyLanguage(language)
         if (_engineStatus.value != TtsEngineStatus.READY) return false
@@ -148,7 +168,7 @@ class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListe
         totalDurationMs: Long,
         distanceMeters: Double,
         currentSpeedKmh: Double?,
-        averageSpeedKmh: Double
+        averageSpeedKmh: Double?
     ): String {
         val isIndo = preferences.ttsLanguage == TtsLanguage.INDONESIAN
         val parts = mutableListOf<String>()
@@ -193,7 +213,7 @@ class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListe
             }
         }
 
-        if (preferences.ttsSpeakAverageSpeed) {
+        if (preferences.ttsSpeakAverageSpeed && averageSpeedKmh != null) {
             val avgWords = Formatters.formatSpokenDecimal(averageSpeedKmh, isIndo)
             parts += if (isIndo) {
                 "Kecepatan rata-rata $avgWords kilometer per jam."
@@ -218,6 +238,29 @@ class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListe
             return false
         }
         return true
+    }
+
+    private fun isAudioOutputBlocked(): Boolean {
+        return isPhoneCallActive() || isMediaVolumeMuted() || isDoNotDisturbActive()
+    }
+
+    private fun isMediaVolumeMuted(): Boolean {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+        return runCatching {
+            audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) <= 0
+        }.getOrDefault(false)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun isDoNotDisturbActive(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return false
+        return runCatching {
+            notificationManager.isNotificationPolicyAccessGranted &&
+                notificationManager.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL &&
+                notificationManager.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+        }.getOrDefault(false)
     }
 
     private fun isPhoneCallActive(): Boolean {

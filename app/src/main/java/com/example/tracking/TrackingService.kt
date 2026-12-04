@@ -6,6 +6,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import com.example.SmartGpsApp
 import com.example.notification.TrackingNotificationManager
 import kotlinx.coroutines.CoroutineScope
@@ -25,11 +26,14 @@ class TrackingService : Service() {
         const val ACTION_RESUME = "com.example.action.RESUME_TRACKING"
         const val ACTION_STOP = "com.example.action.STOP_TRACKING"
         const val ACTION_REFRESH_GPS_PROFILE = "com.example.action.REFRESH_GPS_PROFILE"
+        const val WAKE_LOCK_TIMEOUT_MS = 12L * 60L * 60L * 1000L
+        const val WAKE_LOCK_RENEW_AFTER_MS = 6L * 60L * 60L * 1000L
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var tickJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wakeLockAcquiredAtElapsedMs: Long = 0L
 
     private val app by lazy { application as SmartGpsApp }
 
@@ -41,7 +45,29 @@ class TrackingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        // Notification actions can recreate a service after Android has killed
+        // the process. Never leave an idle, non-foreground service or WakeLock
+        // behind when the in-memory tracking session no longer exists.
+        if (intent?.action != null && !app.trackingCoordinator.state.value.isActive) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
+        val action = intent?.action
+        val sessionActive = app.trackingCoordinator.state.value.isActive
+        if (
+            sessionActive &&
+            (action == ACTION_PAUSE ||
+                action == ACTION_RESUME ||
+                action == ACTION_STOP ||
+                action == ACTION_REFRESH_GPS_PROFILE)
+        ) {
+            // A notification action may be the first command delivered after
+            // Android recreates the service. Re-establish foreground status first.
+            promoteToForeground()
+        }
+
+        when (action) {
             ACTION_START -> {
                 promoteToForeground()
                 startLocationAndTimer()
@@ -72,7 +98,8 @@ class TrackingService : Service() {
                     promoteToForeground()
                     startLocationAndTimer()
                 } else {
-                    stopSelf()
+                    stopSelf(startId)
+                    return START_NOT_STICKY
                 }
             }
         }
@@ -89,7 +116,7 @@ class TrackingService : Service() {
             totalDurationMs = state.totalDurationMs,
             distanceMeters = state.totalDistanceMeters,
             currentSpeedKmh = state.currentSpeedKmh,
-            averageSpeedKmh = state.averageSpeedMovingKmh
+            averageSpeedKmh = state.averageSpeedMovingKmh.takeIf { state.totalDistanceMeters > 0.0 && state.movingTimeMs > 1_000L }
         )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -121,6 +148,7 @@ class TrackingService : Service() {
             tickJob = serviceScope.launch {
                 while (isActive) {
                     delay(1_000L)
+                    ensureWakeLock()
                     coordinator.onOneSecondTick()
                 }
             }
@@ -143,8 +171,21 @@ class TrackingService : Service() {
                 "SmartGpsTracker::TrackingWakeLock"
             ).apply {
                 setReferenceCounted(false)
-                acquire(12 * 60 * 60 * 1000L)
+                acquire(WAKE_LOCK_TIMEOUT_MS)
             }
+            wakeLockAcquiredAtElapsedMs = SystemClock.elapsedRealtime()
+        }
+    }
+
+    /**
+     * Android releases timed wake locks automatically. Renew well before the
+     * 12-hour timeout so very long journeys do not silently lose the CPU hold.
+     */
+    private fun ensureWakeLock() {
+        val heldForMs = SystemClock.elapsedRealtime() - wakeLockAcquiredAtElapsedMs
+        if (wakeLock?.isHeld != true || heldForMs >= WAKE_LOCK_RENEW_AFTER_MS) {
+            releaseWakeLock()
+            acquireWakeLock()
         }
     }
 
@@ -155,5 +196,7 @@ class TrackingService : Service() {
             }
         }
         wakeLock = null
+        wakeLockAcquiredAtElapsedMs = 0L
     }
+
 }

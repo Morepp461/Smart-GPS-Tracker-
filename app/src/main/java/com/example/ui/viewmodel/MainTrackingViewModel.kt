@@ -7,6 +7,7 @@ import com.example.SmartGpsApp
 import com.example.model.AppLanguage
 import com.example.model.AppThemeMode
 import com.example.model.GpsProfile
+import com.example.model.NotificationInterval
 import com.example.model.TransportMode
 import com.example.model.TtsLanguage
 import com.example.model.UserPreferences
@@ -24,7 +25,6 @@ class MainTrackingViewModel(application: Application) : AndroidViewModel(applica
     private val coordinator = app.trackingCoordinator
     private val settings = app.settingsRepository
     private val tts = app.ttsManager
-    private val repository = app.journeyRepository
 
     val preferences: StateFlow<UserPreferences> = settings.preferencesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserPreferences())
@@ -73,16 +73,16 @@ class MainTrackingViewModel(application: Application) : AndroidViewModel(applica
         viewModelScope.launch { settings.setGpsProfile(profile) }
     }
 
+    fun setNotificationInterval(interval: NotificationInterval) {
+        viewModelScope.launch { settings.setNotificationInterval(interval) }
+    }
+
     fun setAutoPauseEnabled(enabled: Boolean) {
         viewModelScope.launch { settings.setAutoPauseEnabled(enabled) }
     }
 
     fun setAutoResumeEnabled(enabled: Boolean) {
         viewModelScope.launch { settings.setAutoResumeEnabled(enabled) }
-    }
-
-    fun setNotificationsEnabled(enabled: Boolean) {
-        viewModelScope.launch { settings.setNotificationsEnabled(enabled) }
     }
 
     fun setTtsEnabled(enabled: Boolean) {
@@ -118,8 +118,11 @@ class MainTrackingViewModel(application: Application) : AndroidViewModel(applica
 
     fun testTtsVoice(language: TtsLanguage): Boolean = tts.testVoice(language)
 
-    fun deleteAllData() {
-        viewModelScope.launch { repository.deleteAllData() }
+    fun deleteAllData(onResult: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching { coordinator.deleteAllDataSafely() }
+            onResult(result)
+        }
     }
 
     fun hasLocationPermission(): Boolean = coordinator.locationTracker.hasLocationPermission()

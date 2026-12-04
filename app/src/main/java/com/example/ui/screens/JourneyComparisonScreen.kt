@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.database.JourneyEntity
+import com.example.database.JourneySegmentEntity
 import com.example.model.AppLanguage
 import com.example.model.TransportMode
 import com.example.ui.components.LiquidGlassCard
@@ -47,6 +48,8 @@ import com.example.util.LocaleHelper
 fun JourneyComparisonScreen(
     first: JourneyEntity?,
     second: JourneyEntity?,
+    firstSegments: List<JourneySegmentEntity> = emptyList(),
+    secondSegments: List<JourneySegmentEntity> = emptyList(),
     language: AppLanguage,
     onBack: () -> Unit
 ) {
@@ -166,24 +169,38 @@ fun JourneyComparisonScreen(
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                         CompareRow(
                             label = stringResource(R.string.metric_avg_speed_moving),
-                            valA = "${Formatters.formatSpeedKmh(first.averageSpeedMovingKmh)} $unitKmh",
-                            valB = "${Formatters.formatSpeedKmh(second.averageSpeedMovingKmh)} $unitKmh",
-                            highlightA = first.averageSpeedMovingKmh > second.averageSpeedMovingKmh,
-                            highlightB = second.averageSpeedMovingKmh > first.averageSpeedMovingKmh
+                            valA = first.averageSpeedMovingKmh.takeIf {
+                                first.totalDistanceMeters > 0.0 && first.movingTimeMs > 1_000L
+                            }?.let { "${Formatters.formatSpeedKmh(it)} $unitKmh" } ?: stringResource(R.string.unavailable),
+                            valB = second.averageSpeedMovingKmh.takeIf {
+                                second.totalDistanceMeters > 0.0 && second.movingTimeMs > 1_000L
+                            }?.let { "${Formatters.formatSpeedKmh(it)} $unitKmh" } ?: stringResource(R.string.unavailable),
+                            highlightA = first.totalDistanceMeters > 0.0 && first.movingTimeMs > 1_000L &&
+                                (second.totalDistanceMeters <= 0.0 || second.movingTimeMs <= 1_000L ||
+                                    first.averageSpeedMovingKmh > second.averageSpeedMovingKmh),
+                            highlightB = second.totalDistanceMeters > 0.0 && second.movingTimeMs > 1_000L &&
+                                (first.totalDistanceMeters <= 0.0 || first.movingTimeMs <= 1_000L ||
+                                    second.averageSpeedMovingKmh > first.averageSpeedMovingKmh)
                         )
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                         CompareRow(
                             label = stringResource(R.string.metric_max_speed),
-                            valA = "${Formatters.formatSpeedKmh(first.maxSpeedKmh)} $unitKmh",
-                            valB = "${Formatters.formatSpeedKmh(second.maxSpeedKmh)} $unitKmh",
-                            highlightA = first.maxSpeedKmh > second.maxSpeedKmh,
-                            highlightB = second.maxSpeedKmh > first.maxSpeedKmh
+                            valA = first.maxSpeedKmh.takeIf { it > 0.0 }
+                                ?.let { "${Formatters.formatSpeedKmh(it)} $unitKmh" } ?: stringResource(R.string.unavailable),
+                            valB = second.maxSpeedKmh.takeIf { it > 0.0 }
+                                ?.let { "${Formatters.formatSpeedKmh(it)} $unitKmh" } ?: stringResource(R.string.unavailable),
+                            highlightA = first.maxSpeedKmh > 0.0 &&
+                                (second.maxSpeedKmh <= 0.0 || first.maxSpeedKmh > second.maxSpeedKmh),
+                            highlightB = second.maxSpeedKmh > 0.0 &&
+                                (first.maxSpeedKmh <= 0.0 || second.maxSpeedKmh > first.maxSpeedKmh)
                         )
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                        val summaryA = comparisonSegmentSummary(firstSegments, modeA)
+                        val summaryB = comparisonSegmentSummary(secondSegments, modeB)
                         CompareRow(
-                            label = stringResource(R.string.select_transport_mode),
-                            valA = modeA,
-                            valB = modeB,
+                            label = stringResource(R.string.transport_segments),
+                            valA = summaryA,
+                            valB = summaryB,
                             highlightA = false,
                             highlightB = false
                         )
@@ -201,6 +218,29 @@ fun JourneyComparisonScreen(
             }
         }
     }
+}
+
+@Composable
+private fun comparisonSegmentSummary(
+    segments: List<JourneySegmentEntity>,
+    fallbackMode: String
+): String {
+    val activeSegments = segments
+        .filter { it.segmentType == "ACTIVE" }
+        .sortedBy { it.startTimestampMs }
+    val collapsed = mutableListOf<String>()
+    for (segment in activeSegments) {
+        val modeLabel = if (
+            segment.transportMode == TransportMode.OTHER &&
+            !segment.customModeName.isNullOrBlank()
+        ) {
+            segment.customModeName.orEmpty()
+        } else {
+            stringResource(segment.transportMode.labelResId)
+        }
+        if (collapsed.lastOrNull() != modeLabel) collapsed.add(modeLabel)
+    }
+    return collapsed.takeIf { it.isNotEmpty() }?.joinToString(" → ") ?: fallbackMode
 }
 
 @Composable

@@ -33,11 +33,7 @@ class SmartGpsApp : Application() {
         configureOsmdroid()
 
         database = SmartGpsDatabase.getInstance(this)
-        journeyRepository = JourneyRepository(
-            database.journeyDao(),
-            database.locationSampleDao(),
-            database.journeySegmentDao()
-        )
+        journeyRepository = JourneyRepository(database)
         settingsRepository = SettingsRepository(this)
         notificationManager = TrackingNotificationManager(this)
         notificationManager.ensureChannels()

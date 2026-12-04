@@ -36,16 +36,16 @@ class LocationValidator {
         recentSpeedsKmh.clear()
     }
 
-    fun restoreLastValidFix(fix: RawGpsFix?) {
-        lastAcceptedFix = fix
-        recentSpeedsKmh.clear()
-    }
-
     fun validate(
         fix: RawGpsFix,
         mode: TransportMode,
         profile: GpsProfile
     ): GpsValidationResult {
+        // Reject device/provider timestamps that are materially ahead of wall time.
+        if (fix.timestampMs > System.currentTimeMillis() + 30_000L) {
+            return rejected(ValidationRejectionReason.NON_MONOTONIC_TIMESTAMP)
+        }
+
         if (!isCoordinatePlausible(fix.latitude, fix.longitude)) {
             return rejected(ValidationRejectionReason.INVALID_COORDINATES)
         }
@@ -75,6 +75,20 @@ class LocationValidator {
             return rejected(ValidationRejectionReason.NON_MONOTONIC_TIMESTAMP)
         }
 
+        // A long GPS gap is an uncertainty boundary, not a straight-line route.
+        // Re-anchor at this fix and start measuring distance only from the next fix.
+        if (deltaTimeMs > MAX_CONTINUOUS_SAMPLE_GAP_MS) {
+            lastAcceptedFix = fix
+            recentSpeedsKmh.clear()
+            val sensorSpeed = extractReliableSensorSpeedKmh(fix, mode)
+            return GpsValidationResult(
+                isValid = true,
+                isMovingSample = (sensorSpeed ?: 0.0) >= mode.movingThresholdKmh,
+                distanceAddedMeters = 0.0,
+                validatedSpeedKmh = sensorSpeed
+            )
+        }
+
         val distanceMeters = DistanceCalculator.haversineDistanceMeters(
             previous.latitude,
             previous.longitude,
@@ -99,11 +113,16 @@ class LocationValidator {
         // Stationary noise / GPS drift filter
         val accuracyFloor = (fix.horizontalAccuracyMeters * 0.45).coerceAtLeast(mode.minDisplacementMeters)
         val sensorSpeedKmh = extractReliableSensorSpeedKmh(fix, mode)
-        val looksStationary = distanceMeters < accuracyFloor &&
-            (
-                (sensorSpeedKmh != null && sensorSpeedKmh < mode.movingThresholdKmh) ||
-                    (sensorSpeedKmh == null && impliedSpeedKmh < mode.movingThresholdKmh * 1.5)
-            )
+        val looksStationary = if (sensorSpeedKmh != null) {
+            // A low, reliable GNSS speed plus a low implied speed is stronger
+            // stationary evidence than displacement alone. This filters slow
+            // coordinate drift that can accumulate beyond the accuracy radius.
+            sensorSpeedKmh < mode.movingThresholdKmh &&
+                impliedSpeedKmh < mode.movingThresholdKmh * 1.5
+        } else {
+            distanceMeters < accuracyFloor ||
+                impliedSpeedKmh < mode.movingThresholdKmh
+        }
 
         if (looksStationary) {
             return GpsValidationResult(
@@ -115,7 +134,9 @@ class LocationValidator {
             )
         }
 
-        val rawCandidateSpeed = sensorSpeedKmh ?: impliedSpeedKmh
+        val rawCandidateSpeed = sensorSpeedKmh
+            ?.takeIf { it >= mode.movingThresholdKmh }
+            ?: impliedSpeedKmh
         val boundedSpeed = rawCandidateSpeed.coerceIn(0.0, mode.maxRealisticSpeedKmh)
         val isMoving = boundedSpeed >= mode.movingThresholdKmh || distanceMeters >= accuracyFloor
 
@@ -147,6 +168,7 @@ class LocationValidator {
         if (lastFix == null) return GpsStatus.ACQUIRING
         val ageMs = nowMs - lastFix.timestampMs
         return when {
+            ageMs < -30_000L -> GpsStatus.UNAVAILABLE
             ageMs > 25_000L -> GpsStatus.WEAK
             lastFix.horizontalAccuracyMeters <= 25f -> GpsStatus.GOOD
             lastFix.horizontalAccuracyMeters <= 65f -> GpsStatus.WEAK
@@ -166,6 +188,10 @@ class LocationValidator {
         if (abs(lat) > 90.0 || abs(lon) > 180.0) return false
         if (lat == 0.0 && lon == 0.0) return false
         return true
+    }
+
+    companion object {
+        private const val MAX_CONTINUOUS_SAMPLE_GAP_MS = 30_000L
     }
 
     private fun rejected(reason: ValidationRejectionReason): GpsValidationResult =

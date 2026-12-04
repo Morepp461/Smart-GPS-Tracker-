@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.Train
 import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -41,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -73,34 +76,116 @@ fun LiquidGlassCard(
     val isDark = LocalIsDarkTheme.current
     val shape = RoundedCornerShape(22.dp)
     val bgBrush = if (isDark) {
-        Brush.verticalGradient(
+        Brush.linearGradient(
             colors = listOf(
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.68f)
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.64f)
             )
         )
     } else {
-        Brush.verticalGradient(
+        Brush.linearGradient(
             colors = listOf(
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f),
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.74f)
             )
         )
     }
     val borderColor = when {
-        accentBorder -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-        isDark -> Color.White.copy(alpha = 0.12f)
-        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+        accentBorder -> MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+        isDark -> Color.White.copy(alpha = 0.30f)
+        else -> Color.White.copy(alpha = 0.82f)
     }
 
     Box(
         modifier = modifier
+            .shadow(elevation = 16.dp, shape = shape, clip = false)
             .clip(shape)
             .background(bgBrush)
-            .border(width = 1.dp, color = borderColor, shape = shape)
+            .border(width = 1.1.dp, color = borderColor, shape = shape)
     ) {
+        // Specular top reflection and a soft tinted wash make the glass treatment
+        // visible without using expensive real-time backdrop blur during GPS tracking.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (isDark) 0.18f else 0.42f),
+                            Color.White.copy(alpha = 0.05f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.68f),
+                            Color.White.copy(alpha = 0.18f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
         Column(
             modifier = Modifier.padding(16.dp),
+            content = content
+        )
+    }
+}
+
+@Composable
+fun LiquidGlassNavigationBar(
+    content: @Composable RowScope.() -> Unit
+) {
+    val isDark = LocalIsDarkTheme.current
+    val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+    val glassBrush = Brush.verticalGradient(
+        colors = if (isDark) {
+            listOf(
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+            )
+        } else {
+            listOf(
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f)
+            )
+        }
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(20.dp, shape, clip = false)
+            .clip(shape)
+            .background(glassBrush)
+            .border(
+                BorderStroke(1.dp, Color.White.copy(alpha = if (isDark) 0.28f else 0.72f)),
+                shape
+            )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.Transparent, Color.White.copy(alpha = 0.72f), Color.Transparent)
+                    )
+                )
+        )
+        NavigationBar(
+            containerColor = Color.Transparent,
+            tonalElevation = 0.dp,
             content = content
         )
     }

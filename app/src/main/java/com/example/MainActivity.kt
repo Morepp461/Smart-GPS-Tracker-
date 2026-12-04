@@ -1,9 +1,14 @@
 package com.example
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,7 +32,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -40,8 +44,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -54,6 +61,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.example.ui.components.LiquidGlassNavigationBar
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeTrackingScreen
 import com.example.ui.screens.JourneyComparisonScreen
@@ -116,7 +124,10 @@ fun SmartGpsTrackerRoot(
         LocaleHelper.localizedContext(baseContext, preferences.language)
     }
 
-    CompositionLocalProvider(LocalContext provides localizedContext) {
+    CompositionLocalProvider(
+        LocalContext provides localizedContext,
+        LocalConfiguration provides localizedContext.resources.configuration
+    ) {
         SmartGpsTrackerTheme(themeMode = preferences.themeMode) {
             val navController = rememberNavController()
             val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -143,10 +154,11 @@ fun SmartGpsTrackerRoot(
                 }
 
                 Scaffold(
+                    containerColor = Color.Transparent,
                     contentWindowInsets = WindowInsets.safeDrawing,
                     bottomBar = {
                         if (isTopLevel && !useNavRail) {
-                            NavigationBar {
+                            LiquidGlassNavigationBar {
                                 NavigationBarItem(
                                     selected = currentDestination?.hasRoute<HomeRoute>() == true,
                                     onClick = { navigateTopLevel(HomeRoute) },
@@ -203,6 +215,15 @@ fun SmartGpsTrackerRoot(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding)
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.background,
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.045f),
+                                        MaterialTheme.colorScheme.background
+                                    )
+                                )
+                            )
                     ) {
                         if (isTopLevel && useNavRail) {
                             NavigationRail {
@@ -290,9 +311,9 @@ fun SmartGpsTrackerRoot(
                                     onLanguageChange = mainViewModel::setLanguage,
                                     onThemeChange = mainViewModel::setThemeMode,
                                     onGpsProfileChange = mainViewModel::setGpsProfile,
+                                    onNotificationIntervalChange = mainViewModel::setNotificationInterval,
                                     onAutoPauseChange = mainViewModel::setAutoPauseEnabled,
                                     onAutoResumeChange = mainViewModel::setAutoResumeEnabled,
-                                    onNotificationsChange = mainViewModel::setNotificationsEnabled,
                                     onTtsEnabledChange = mainViewModel::setTtsEnabled,
                                     onTtsLanguageChange = mainViewModel::setTtsLanguage,
                                     onTtsSpeakDurationChange = mainViewModel::setTtsSpeakDuration,
@@ -333,7 +354,16 @@ fun SmartGpsTrackerRoot(
                                         historyViewModel.exportPdfToUri(route.journeyId, uri, preferences.language, cb)
                                     },
                                     onShareImage = {
-                                        historyViewModel.shareJourneyImage(route.journeyId, preferences.language) {}
+                                        historyViewModel.shareJourneyImage(route.journeyId, preferences.language) { error ->
+                                            Toast.makeText(
+                                                localizedContext,
+                                                localizedContext.getString(
+                                                    R.string.export_error,
+                                                    error.message ?: ""
+                                                ),
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
                                     },
                                     onShareSummaryText = {
                                         historyViewModel.shareJourneySummaryText(route.journeyId, preferences.language)
@@ -347,10 +377,16 @@ fun SmartGpsTrackerRoot(
                                     .collectAsStateWithLifecycle(initialValue = null)
                                 val second by historyViewModel.observeJourney(route.secondId)
                                     .collectAsStateWithLifecycle(initialValue = null)
+                                val firstSegments by historyViewModel.observeSegments(route.firstId)
+                                    .collectAsStateWithLifecycle(initialValue = emptyList())
+                                val secondSegments by historyViewModel.observeSegments(route.secondId)
+                                    .collectAsStateWithLifecycle(initialValue = emptyList())
 
                                 JourneyComparisonScreen(
                                     first = first,
                                     second = second,
+                                    firstSegments = firstSegments,
+                                    secondSegments = secondSegments,
                                     language = preferences.language,
                                     onBack = { navController.popBackStack() }
                                 )
@@ -364,12 +400,22 @@ fun SmartGpsTrackerRoot(
             val pendingRecovery = interrupted
             if (pendingRecovery != null && !trackingState.isActive) {
                 val j = pendingRecovery.journey
+                val canRecover = trackingState.hasLocationPermission && trackingState.isLocationEnabled
                 AlertDialog(
                     onDismissRequest = {},
                     title = { Text(stringResource(R.string.recovery_title)) },
                     text = {
                         Column {
                             Text(stringResource(R.string.recovery_message))
+                            if (!canRecover || trackingState.errorMessageResId != null) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = trackingState.errorMessageResId?.let { stringResource(it) }
+                                        ?: stringResource(R.string.recovery_requires_location),
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                             Spacer(Modifier.height(10.dp))
                             Text(
                                 text = j.name,
@@ -389,11 +435,31 @@ fun SmartGpsTrackerRoot(
                         ) {
                             Button(
                                 onClick = { mainViewModel.recoverInterrupted() },
+                                enabled = canRecover,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("recovery_recover_button")
                             ) {
                                 Text(stringResource(R.string.recovery_recover))
+                            }
+                            if (!canRecover) {
+                                Spacer(Modifier.height(6.dp))
+                                OutlinedButton(
+                                    onClick = {
+                                        val settingsIntent = if (!trackingState.hasLocationPermission) {
+                                            Intent(
+                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                Uri.parse("package:${baseContext.packageName}")
+                                            )
+                                        } else {
+                                            Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                                        }
+                                        runCatching { baseContext.startActivity(settingsIntent) }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(stringResource(R.string.open_settings))
+                                }
                             }
                             Spacer(Modifier.height(6.dp))
                             OutlinedButton(

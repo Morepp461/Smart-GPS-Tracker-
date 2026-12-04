@@ -10,6 +10,7 @@ import com.example.database.JourneyEntity
 import com.example.database.JourneySegmentEntity
 import com.example.database.LocationSampleEntity
 import com.example.distance.DistanceCalculator
+import com.example.distance.JourneyModeStatistics
 import com.example.model.AppLanguage
 import com.example.model.TransportMode
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -28,7 +30,10 @@ data class AggregateStatistics(
     val totalDistanceMeters: Double = 0.0,
     val totalDurationMs: Long = 0L,
     val totalMovingTimeMs: Long = 0L,
+    val totalStoppedTimeMs: Long = 0L,
+    val totalManualPausedTimeMs: Long = 0L,
     val averageSpeedMovingKmh: Double = 0.0,
+    val averageSpeedTotalKmh: Double = 0.0,
     val fastestMaxSpeedKmh: Double = 0.0,
     val totalCaloriesKcal: Double = 0.0,
     val countByMode: Map<TransportMode, Int> = emptyMap(),
@@ -53,10 +58,14 @@ class HistoryStatisticsViewModel(application: Application) : AndroidViewModel(ap
     val filteredJourneys: StateFlow<List<JourneyEntity>> = combine(
         completedJourneys,
         _searchQuery,
-        _filterMode
-    ) { journeys, query, mode ->
+        _filterMode,
+        repository.allSegments
+    ) { journeys, query, mode, segments ->
         journeys.filter { j ->
-            val matchesMode = mode == null || j.transportMode == mode
+            val journeyModes = segments.filter { it.journeyId == j.id && it.segmentType == "ACTIVE" }
+                .map { it.transportMode }.toSet()
+            val matchesMode = mode == null ||
+                (journeyModes.ifEmpty { setOf(j.transportMode) }.contains(mode))
             val q = query.trim()
             val matchesQuery = q.isEmpty() ||
                 j.name.contains(q, ignoreCase = true) ||
@@ -66,29 +75,41 @@ class HistoryStatisticsViewModel(application: Application) : AndroidViewModel(ap
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val aggregateStatistics: StateFlow<AggregateStatistics> = combine(completedJourneys) { (list) ->
-        if (list.isEmpty()) {
+    val aggregateStatistics: StateFlow<AggregateStatistics> = combine(
+        completedJourneys,
+        repository.allSegments
+    ) { journeys, segments ->
+        journeys to segments
+    }.map { (journeys, segments) ->
+        if (journeys.isEmpty()) {
             AggregateStatistics()
         } else {
-            val totalDist = list.sumOf { it.totalDistanceMeters }
-            val totalDur = list.sumOf { it.totalDurationMs }
-            val totalMoving = list.sumOf { it.movingTimeMs }
+            // Fetch completed journey samples only when the completed journey/segment
+            // set changes, not on every GPS sample while a live journey is recording.
+            val samples = repository.getSamplesForCompletedJourneys()
+            val totalDist = journeys.sumOf { it.totalDistanceMeters }
+            val totalDur = journeys.sumOf { it.totalDurationMs }
+            val totalMoving = journeys.sumOf { it.movingTimeMs }
+            val totalStopped = journeys.sumOf { it.stoppedTimeMs }
+            val totalManualPaused = journeys.sumOf { it.manualPausedTimeMs }
             val avgMoving = DistanceCalculator.calculateAverageSpeedKmh(totalDist, totalMoving)
-            val maxSpd = list.maxOf { it.maxSpeedKmh }
-            val cals = list.sumOf { it.estimatedCaloriesKcal }
-            val byModeCount = list.groupingBy { it.transportMode }.eachCount()
-            val byModeDist = list.groupBy { it.transportMode }
-                .mapValues { (_, items) -> items.sumOf { it.totalDistanceMeters } }
+            val avgTotal = DistanceCalculator.calculateAverageSpeedKmh(totalDist, totalDur)
+            val maxSpd = journeys.maxOf { it.maxSpeedKmh }
+            val cals = journeys.sumOf { it.estimatedCaloriesKcal }
+            val modeMetrics = JourneyModeStatistics.calculate(journeys, segments, samples)
             AggregateStatistics(
-                journeyCount = list.size,
+                journeyCount = journeys.size,
                 totalDistanceMeters = totalDist,
                 totalDurationMs = totalDur,
                 totalMovingTimeMs = totalMoving,
+                totalStoppedTimeMs = totalStopped,
+                totalManualPausedTimeMs = totalManualPaused,
                 averageSpeedMovingKmh = avgMoving,
+                averageSpeedTotalKmh = avgTotal,
                 fastestMaxSpeedKmh = maxSpd,
                 totalCaloriesKcal = cals,
-                countByMode = byModeCount,
-                distanceByMode = byModeDist
+                countByMode = modeMetrics.countByMode,
+                distanceByMode = modeMetrics.distanceByMode
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AggregateStatistics())
@@ -185,13 +206,12 @@ class HistoryStatisticsViewModel(application: Application) : AndroidViewModel(ap
     fun shareJourneyImage(journeyId: Long, language: AppLanguage, onError: (Throwable) -> Unit) {
         viewModelScope.launch {
             runCatching {
-                withContext(Dispatchers.IO) {
+                val (title, uri) = withContext(Dispatchers.IO) {
                     val details = repository.getJourneyDetails(journeyId)
                         ?: error("Journey not found")
-                    val uri = exportManager.saveShareImageAndGetUri(details, language)
-                    details.journey.name to uri
+                    val shareUri = exportManager.saveShareImageAndGetUri(details, language)
+                    details.journey.name to shareUri
                 }
-            }.onSuccess { (title, uri) ->
                 exportManager.launchShareImageIntent(uri, title)
             }.onFailure(onError)
         }

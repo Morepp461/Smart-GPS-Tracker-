@@ -104,6 +104,14 @@ enum class TtsLanguage {
     ENGLISH
 }
 
+enum class NotificationInterval(val minutes: Long) {
+    ONE_MINUTE(1L),
+    FIVE_MINUTES(5L),
+    TEN_MINUTES(10L),
+    THIRTY_MINUTES(30L),
+    ONE_HOUR(60L)
+}
+
 enum class ValidationRejectionReason {
     INVALID_COORDINATES,
     NON_MONOTONIC_TIMESTAMP,
@@ -119,12 +127,12 @@ data class UserPreferences(
     val gpsProfile: GpsProfile = GpsProfile.BALANCED,
     val autoPauseEnabled: Boolean = true,
     val autoResumeEnabled: Boolean = true,
-    val notificationsEnabled: Boolean = true,
     val ttsEnabled: Boolean = false,
     val ttsLanguage: TtsLanguage = TtsLanguage.INDONESIAN,
     val ttsSpeakDuration: Boolean = true,
     val ttsSpeakDistance: Boolean = true,
     val ttsSpeakCurrentSpeed: Boolean = true,
     val ttsSpeakAverageSpeed: Boolean = false,
-    val ttsSpeakOnPause: Boolean = false
+    val ttsSpeakOnPause: Boolean = false,
+    val notificationInterval: NotificationInterval = NotificationInterval.ONE_MINUTE
 )

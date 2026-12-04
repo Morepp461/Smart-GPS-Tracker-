@@ -30,21 +30,18 @@
     <string name="gps_weak">GPS Weak</string>
     <string name="gps_unavailable">GPS Unavailable</string>
     <string name="gps_disabled_error">Location services (GPS) are turned off. Enable GPS in system settings to record accurate distance and speed.</string>
+    <string name="tracking_start_failed">Tracking could not start. Check location and notification permissions, then try again.</string>
     <string name="gps_permission_needed">Location permission is required to record your GPS route and speed.</string>
     <string name="gps_weak_hint">GPS signal is weak. Keep an open sky view for best accuracy.</string>
     <string name="open_location_settings">Open Location Settings</string>
 
     <!-- Permissions -->
     <string name="permission_location_title">Location Access Required</string>
-    <string name="permission_location_rationale">Smart GPS Tracker needs precise location access to record your route, calculate distance, and measure speed. All data stays strictly on your device.</string>
-    <string name="permission_background_title">Background Location Access</string>
-    <string name="permission_background_rationale">Allow "All the time" location access so tracking keeps running reliably when your screen turns off or you switch apps.</string>
+    <string name="permission_location_rationale">Smart GPS Tracker needs precise location access to record your route, calculate distance, and measure speed. Journey records stay on this device; online map tiles may send requests to OpenStreetMap that reveal the map area being viewed.</string>
     <string name="permission_notification_title">Tracking Notification</string>
     <string name="permission_notification_rationale">Notification permission lets the app display your live stopwatch, distance, and quick Pause/Stop controls while tracking in the background.</string>
     <string name="grant_permission">Grant Permission</string>
-    <string name="allow_background">Allow Background</string>
     <string name="not_now">Not Now</string>
-    <string name="open_app_settings">App Settings</string>
 
     <!-- Home & Active Tracking -->
     <string name="ready_to_track">Ready to Record</string>
@@ -67,11 +64,12 @@
     <string name="confirm_stop_message">Do you want to end and save this journey to your local history?</string>
     <string name="confirm_finish">Finish &amp; Save</string>
     <string name="cancel">Cancel</string>
-    <string name="discard">Discard</string>
 
     <!-- Interrupted Session Recovery -->
     <string name="recovery_title">Interrupted Journey Found</string>
     <string name="recovery_message">An active journey was interrupted (e.g. device restart or system termination). Choose how to proceed:</string>
+    <string name="recovery_requires_location">To recover this journey, grant precise location access and turn on GPS.</string>
+    <string name="open_settings">Open Settings</string>
     <string name="recovery_recover">Recover &amp; Continue</string>
     <string name="recovery_finish">Finish &amp; Save</string>
     <string name="recovery_discard">Discard Session</string>
@@ -80,17 +78,16 @@
     <string name="metric_total_duration">Total Duration</string>
     <string name="metric_moving_time">Moving Time</string>
     <string name="metric_stopped_time">Stopped Time</string>
-    <string name="metric_paused_time">Paused Time</string>
+    <string name="metric_paused_time">Manual Paused Time</string>
     <string name="metric_distance">Total Distance</string>
     <string name="metric_current_speed">Current Speed</string>
     <string name="metric_avg_speed">Average Speed</string>
     <string name="metric_avg_speed_moving">Avg Speed (Moving)</string>
     <string name="metric_avg_speed_total">Avg Speed (Total)</string>
     <string name="metric_max_speed">Maximum Speed</string>
-    <string name="metric_elevation">Elevation</string>
     <string name="metric_elevation_gain">Elevation Gain</string>
     <string name="metric_calories">Estimated Calories</string>
-    <string name="calories_disclaimer">Activity estimate only, not a medical measurement.</string>
+    <string name="calories_disclaimer">Estimated using standard activity values and an assumed 70 kg body weight. Actual calories vary by person; moving time is allocated across active transport segments by segment duration. This is not a medical measurement.</string>
     <string name="metric_start_location">Start Coordinates</string>
     <string name="metric_end_location">End Coordinates</string>
     <string name="metric_start_time">Start Time</string>
@@ -102,9 +99,8 @@
     <string name="unavailable">Unavailable</string>
 
     <!-- Map -->
-    <string name="live_map">Live Map</string>
     <string name="route_map">Route Map</string>
-    <string name="map_offline_notice">Offline mode: map tiles unavailable, GPS recording continues normally.</string>
+    <string name="map_offline_notice">Offline map: GPS recording continues. Tap to retry map tiles.</string>
     <string name="map_start_marker">Start</string>
     <string name="map_end_marker">End</string>
     <string name="map_current_marker">Current</string>
@@ -139,7 +135,7 @@
     <string name="delete_journey_confirm">Delete this journey permanently from your device?</string>
     <string name="delete">Delete</string>
     <string name="segments_title">Transport Segments</string>
-    <string name="samples_summary">GPS Samples: %1$d valid / %2$d filtered</string>
+    <string name="samples_summary">GPS samples (valid / filtered): %1$d / %2$d</string>
 
     <!-- Statistics & Charts -->
     <string name="statistics_title">Statistics Overview</string>
@@ -196,18 +192,20 @@
     <string name="tts_status_ready">Voice engine ready.</string>
     <string name="tts_status_unavailable">TTS engine or selected voice language is unavailable on this device.</string>
 
-    <string name="section_notifications">Notifications</string>
-    <string name="setting_notif_enable">1-Minute Notification Updates</string>
-    <string name="setting_notif_desc">Keep a persistent tracking notification with live stopwatch, distance, and quick controls.</string>
-
     <string name="section_privacy_device">Privacy &amp; Device Reliability</string>
-    <string name="privacy_notice">100% local storage. No account, no ads, and zero location uploads.</string>
+    <string name="privacy_notice">Journey history and GPS samples stay on this device and are not uploaded. Online map tiles require requests to OpenStreetMap, which can reveal the map area being viewed.</string>
+    <string name="segment_active">Active</string>
+    <string name="segment_paused_manual">Manual pause</string>
+    <string name="segment_paused_auto">Auto pause</string>
+    <string name="transport_segments">Transport segments</string>
+    <string name="time_categories_note">Total Time includes the full journey duration. Stopped Time includes Auto Pause; Manual Paused Time is counted separately.</string>
     <string name="battery_optimization_title">Battery Saver &amp; OEM Background Limits</string>
     <string name="battery_optimization_desc">Some devices (such as Infinix/XOS or aggressive battery savers) may pause background tracking. Exclude this app from battery restrictions for reliable long trips. Tracking cannot continue if the phone shuts down, is force-stopped, or revokes permissions.</string>
     <string name="open_battery_settings">Battery Settings</string>
     <string name="delete_all_data">Delete All Local Data</string>
     <string name="delete_all_confirm">Permanently erase all saved journeys, GPS samples, and segments from this device?</string>
     <string name="data_deleted">All local journey data deleted.</string>
+    <string name="data_delete_failed">Could not delete journey data. Please try again.</string>
 
     <!-- Widgets -->
     <string name="widget_small_name">Smart GPS Mini</string>
@@ -215,4 +213,12 @@
     <string name="widget_large_name">Smart GPS Dashboard</string>
     <string name="widget_large_desc">Displays stopwatch, distance, current speed, average speed, and quick launch.</string>
     <string name="widget_open">Open App</string>
+    <string name="section_notification">Tracking notifications</string>
+    <string name="setting_notification_interval">Notification update frequency</string>
+    <string name="setting_notification_interval_desc">Choose how often the ongoing tracking notification refreshes. Status changes still appear immediately.</string>
+    <string name="notification_interval_1_minute">Every minute</string>
+    <string name="notification_interval_5_minutes">Every 5 minutes</string>
+    <string name="notification_interval_10_minutes">Every 10 minutes</string>
+    <string name="notification_interval_30_minutes">Every 30 minutes</string>
+    <string name="notification_interval_1_hour">Every hour</string>
 </resources>

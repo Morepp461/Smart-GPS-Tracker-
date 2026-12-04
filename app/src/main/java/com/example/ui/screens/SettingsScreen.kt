@@ -50,6 +50,7 @@ import com.example.R
 import com.example.model.AppLanguage
 import com.example.model.AppThemeMode
 import com.example.model.GpsProfile
+import com.example.model.NotificationInterval
 import com.example.model.TtsLanguage
 import com.example.model.UserPreferences
 import com.example.speech.TtsEngineStatus
@@ -63,9 +64,9 @@ fun SettingsScreen(
     onLanguageChange: (AppLanguage) -> Unit,
     onThemeChange: (AppThemeMode) -> Unit,
     onGpsProfileChange: (GpsProfile) -> Unit,
+    onNotificationIntervalChange: (NotificationInterval) -> Unit,
     onAutoPauseChange: (Boolean) -> Unit,
     onAutoResumeChange: (Boolean) -> Unit,
-    onNotificationsChange: (Boolean) -> Unit,
     onTtsEnabledChange: (Boolean) -> Unit,
     onTtsLanguageChange: (TtsLanguage) -> Unit,
     onTtsSpeakDurationChange: (Boolean) -> Unit,
@@ -74,7 +75,7 @@ fun SettingsScreen(
     onTtsSpeakAvgSpeedChange: (Boolean) -> Unit,
     onTtsSpeakOnPauseChange: (Boolean) -> Unit,
     onTestVoice: (TtsLanguage) -> Boolean,
-    onDeleteAllData: () -> Unit,
+    onDeleteAllData: (onResult: (Result<Unit>) -> Unit) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -189,20 +190,53 @@ fun SettingsScreen(
                 )
             }
 
-            // Notifications
+            // Tracking notification frequency
             LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = stringResource(R.string.section_notifications),
+                    text = stringResource(R.string.section_notification),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(Modifier.height(6.dp))
-                SwitchSettingRow(
-                    title = stringResource(R.string.setting_notif_enable),
-                    subtitle = stringResource(R.string.setting_notif_desc),
-                    checked = preferences.notificationsEnabled,
-                    onCheckedChange = onNotificationsChange,
-                    testTag = "switch_notifications"
+                Text(
+                    text = stringResource(R.string.setting_notification_interval),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Text(
+                    text = stringResource(R.string.setting_notification_interval_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                RadioOptionRow(
+                    label = stringResource(R.string.notification_interval_1_minute),
+                    selected = preferences.notificationInterval == NotificationInterval.ONE_MINUTE,
+                    onClick = { onNotificationIntervalChange(NotificationInterval.ONE_MINUTE) },
+                    testTag = "notification_interval_1"
+                )
+                RadioOptionRow(
+                    label = stringResource(R.string.notification_interval_5_minutes),
+                    selected = preferences.notificationInterval == NotificationInterval.FIVE_MINUTES,
+                    onClick = { onNotificationIntervalChange(NotificationInterval.FIVE_MINUTES) },
+                    testTag = "notification_interval_5"
+                )
+                RadioOptionRow(
+                    label = stringResource(R.string.notification_interval_10_minutes),
+                    selected = preferences.notificationInterval == NotificationInterval.TEN_MINUTES,
+                    onClick = { onNotificationIntervalChange(NotificationInterval.TEN_MINUTES) },
+                    testTag = "notification_interval_10"
+                )
+                RadioOptionRow(
+                    label = stringResource(R.string.notification_interval_30_minutes),
+                    selected = preferences.notificationInterval == NotificationInterval.THIRTY_MINUTES,
+                    onClick = { onNotificationIntervalChange(NotificationInterval.THIRTY_MINUTES) },
+                    testTag = "notification_interval_30"
+                )
+                RadioOptionRow(
+                    label = stringResource(R.string.notification_interval_1_hour),
+                    selected = preferences.notificationInterval == NotificationInterval.ONE_HOUR,
+                    onClick = { onNotificationIntervalChange(NotificationInterval.ONE_HOUR) },
+                    testTag = "notification_interval_60"
                 )
             }
 
@@ -379,9 +413,15 @@ fun SettingsScreen(
                 Button(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     onClick = {
-                        onDeleteAllData()
                         showDeleteAllDialog = false
-                        Toast.makeText(context, context.getString(R.string.data_deleted), Toast.LENGTH_SHORT).show()
+                        onDeleteAllData { result ->
+                            val message = if (result.isSuccess) {
+                                R.string.data_deleted
+                            } else {
+                                R.string.data_delete_failed
+                            }
+                            Toast.makeText(context, context.getString(message), Toast.LENGTH_LONG).show()
+                        }
                     }
                 ) {
                     Text(stringResource(R.string.delete))

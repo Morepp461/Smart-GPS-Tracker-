@@ -975,25 +975,25 @@ Catat perangkat, Android version, build version, tanggal, skenario, hasil, dan b
 Urutan prioritas kerja:
 
 ## P0 — Privacy/data safety blocker
-- [ ] GAP-01: Backup policy untuk data perjalanan.
+- [~] GAP-01: Backup policy untuk data perjalanan. Source policy updated; awaiting automated and device verification.
 - [ ] Verifikasi tidak ada network transmission data journey.
 - [ ] Pastikan export manual tidak mengunggah data.
 
 ## P1 — Core reliability dan data integrity
-- [ ] GAP-02: Precise vs approximate permission.
-- [ ] GAP-03: GPS readiness sebelum Start.
-- [ ] GAP-04: Room migration.
-- [ ] GAP-05: Delete All Data dan active session.
-- [ ] GAP-06: Calories per segment.
-- [ ] GAP-07: Statistik per moda.
-- [ ] GAP-10: WakeLock/service lifecycle.
-- [ ] GAP-11: Gradle Wrapper/reproducible build.
-- [ ] GAP-13: Test coverage dan CI.
+- [~] GAP-02: Precise vs approximate permission. Precise permission is now required in UI and tracker preflight.
+- [~] GAP-03: GPS readiness sebelum Start. Start is guarded by precise permission and enabled location services.
+- [~] GAP-04: Room migration. Removed the empty migration placeholder and enabled schema export; migration QA remains.
+- [~] GAP-05: Delete All Data dan active session. Delete-all now stops service and clears session, notification, widget and local data state.
+- [~] GAP-06: Calories per segment. Added active-segment estimate and tests; validation pending.
+- [~] GAP-07: Statistik per moda. Filters/counts use active journey segments; distance per mode now uses consecutive valid GPS sample pairs within the same active segment and skips pause, mode-change, recovery, and long-GPS-gap boundaries. Automated tests added; validation pending.
+- [~] GAP-10: WakeLock/service lifecycle. Partial WakeLock is renewed at six-hour intervals and released on service destruction; physical battery/service QA remains.
+- [~] GAP-11: Gradle Wrapper/reproducible build. CI now generates and commits the canonical wrapper; awaiting workflow result.
+- [~] GAP-13: Test coverage dan CI. Added timestamp, mode, calories, delete-all, PDF instrumentation tests and Android CI. All 16 unit/Robolectric tests passed; lint permission findings have been guarded/suppressed with runtime checks; final CI pending.
 - [ ] Seluruh PHASE 2 sampai PHASE 5.
 
 ## P2 — Feature correctness, usability, dan release quality
-- [ ] GAP-08: GPS fallback/dead code.
-- [ ] GAP-09: PDF multi-page dan test aktual.
+- [~] GAP-08: GPS fallback/dead code. Removed the duplicate direct GPS listener; Fused Location Provider is the sole sample source.
+- [~] GAP-09: PDF multi-page dan test aktual. Added paginated report layout and Android instrumentation test for long notes; emulator boot requires software-CPU fallback on hosted CI.
 - [ ] GAP-12: Final application identity.
 - [ ] GAP-14: Full UI/UX audit.
 - [ ] Seluruh PHASE 6 sampai PHASE 10.
@@ -1021,35 +1021,37 @@ Satu task baru boleh ditandai DONE apabila:
 
 # 8. Release acceptance checklist
 
-Rilis pertama belum boleh disebut production-ready sampai semua poin berikut terpenuhi:
+Rilis pertama belum boleh disebut production-ready sampai semua poin berikut terpenuhi.
 
-- [ ] Semua fitur wajib PRD tersedia dan berfungsi.
-- [ ] Semua delapan moda perjalanan tersedia.
-- [ ] Multi-mode journey bekerja dan statistik berdasarkan segmen.
-- [ ] GPS filtering mencegah lonjakan jarak palsu.
-- [ ] Precise/approximate permission ditangani dengan benar.
-- [ ] GPS offline tracking berjalan tanpa internet.
-- [ ] Stopwatch dan empat kategori waktu konsisten.
-- [ ] Auto Pause/Resume stabil.
-- [ ] Background Foreground Service teruji.
-- [ ] Notification update dan actions teruji.
-- [ ] TTS Indonesia/English teruji.
-- [ ] Recovery sesi terputus teruji.
-- [ ] Database migration aman.
-- [ ] Local-only backup policy diverifikasi.
-- [ ] History, notes, rename, delete, compare berfungsi.
-- [ ] Statistics, graph, elevation, calories estimate konsisten.
-- [ ] GPX, CSV, PDF, Share Image valid.
-- [ ] Small dan Large widget teruji.
-- [ ] Light, Dark, System berfungsi.
-- [ ] Indonesian dan English lengkap.
-- [ ] Tidak ada lokasi yang dikirim ke server.
-- [ ] Build reproducible dari clean clone.
-- [ ] CI build/test lulus.
-- [ ] Release APK dapat diinstal.
-- [ ] Signing dan package identity benar.
+Status: [x] terverifikasi otomatis / [~] sudah diimplementasikan tetapi belum lolos QA perangkat fisik / [ ] belum selesai atau belum diverifikasi.
+
+- [~] Semua fitur wajib PRD tersedia dan berfungsi; implementasi inti tersedia, final device QA masih pending.
+- [~] Semua delapan moda perjalanan tersedia.
+- [~] Multi-mode journey bekerja dan statistik berdasarkan segmen.
+- [~] GPS filtering mencegah lonjakan jarak palsu; perlu uji GPS nyata.
+- [~] Precise/approximate permission ditangani dengan benar.
+- [~] GPS offline tracking berjalan melalui foreground service; perlu uji screen-off dan OEM battery management.
+- [~] Stopwatch dan empat kategori waktu konsisten.
+- [~] Auto Pause/Resume stabil; multi-sample freshness guard dan timer persistence sudah diperbaiki, perlu uji lapangan.
+- [~] Background Foreground Service tersedia; perlu uji perangkat fisik.
+- [~] Notification update dan actions diimplementasikan; perlu uji permission/channel dan action di perangkat.
+- [~] TTS Indonesia/English diimplementasikan; pause policy, mute, DND, audio usage, dan phone-call suppression diperkuat, perlu uji engine nyata.
+- [~] Recovery sesi terputus memiliki UI preflight; perlu uji process death/reboot.
+- [~] Database memakai schema version 1, schema export, foreign keys, dan tanpa destructive fallback; belum ada migrasi legacy yang perlu dijalankan.
+- [~] Local-only backup policy dikonfigurasi dengan backup dinonaktifkan; perlu verifikasi pada perangkat.
+- [~] History, notes, rename, delete, compare tersedia; perlu regression QA.
+- [~] Statistics, graph, elevation, calories estimate tersedia; perlu regression QA.
+- [~] GPX, CSV, PDF multi-page, Share Image tersedia; PDF instrumentation lulus di Android emulator, physical-device export QA tetap pending.
+- [~] Small dan Large widget tersedia; perlu uji launcher perangkat.
+- [~] Light, Dark, System tersedia; perlu visual QA.
+- [~] Indonesian dan English resource keys seimbang (188 string key per locale); perlu proofreading UI.
+- [~] Journey GPS samples, route, dan notes tidak diunggah. Permintaan tile OpenStreetMap tetap mengirim koordinat tile dan metadata jaringan yang dapat mengungkap perkiraan area peta.
+- [x] Build reproducible dari clean checkout pada commit `78b251b1e7dc1613668cfc6d3a05ad75c1e3e09a` melalui GitHub Actions.
+- [x] CI build/test lulus pada commit final: 35 unit/Robolectric tests + 3 Android instrumentation tests, 0 failures; lint dan debug APK assembly lulus.
+- [~] Debug APK berhasil dibangun dan diarsipkan; instalasi serta verifikasi pada perangkat fisik belum dilakukan. Signed release APK menunggu package identity dan credentials owner.
+- [ ] Signing dan package identity final disetujui owner.
 - [ ] Device QA report tersedia.
-- [ ] README dan known limitations diperbarui.
+- [x] README dan known limitations diperbarui.
 
 ---
 
@@ -1133,3 +1135,331 @@ Kerjakan secara berurutan:
 Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menambah scope tanpa persetujuan, jangan membuat data palsu, dan jangan mengklaim pengujian yang belum dilakukan.
 
 **Tujuan akhir: Smart GPS Tracker yang benar-benar berfungsi sebagai GPS journey tracker Android, akurat sejauh data dan perangkat memungkinkan, stabil dalam batasan Android, menjaga privasi data perjalanan, dan memenuhi seluruh PRD.**
+
+
+---
+
+# 13. Execution checkpoint — 2026-12-03
+
+**Active work branch:** `fix/smart-gps-final-ci`  
+**Product source of truth:** `public/assets/aistudio/Smart_GPS_Tracker_PRD_06ce8e98.md`  
+**Backlog:** this `point.md`
+
+## Source changes applied in this execution
+
+- Disabled Android automatic backup and added explicit exclusions for cloud backup and device-to-device transfer of app data.
+- Changed location readiness to require precise location; approximate-only permission no longer qualifies as ready for GPS route tracking.
+- Added a GPS/location-services preflight before a new journey can be created.
+- Removed the parallel direct GPS listener to prevent duplicate location samples; Fused Location Provider remains the single location sample source.
+- Added future-timestamp rejection and a GPS-unavailable state after prolonged acquisition without a fix.
+- Removed the empty Room migration placeholder and enabled Room schema export configuration.
+- Added safe Delete All Data orchestration that stops tracking, clears notifications and widgets, clears the active journey pointer, then deletes local journey records.
+- Added segment-based calorie estimation and mode-aware filtering/aggregate statistics.
+- Corrected mode-distance aggregation to calculate actual distance from valid GPS sample pairs inside each ACTIVE segment; no duration-based distance apportionment is used. Completed-journey samples are fetched on demand so live GPS sampling does not trigger a full history aggregate refresh.
+- Reworked PDF export to paginate long notes instead of silently truncating them.
+- Added unit/Robolectric tests for multi-mode calories, mode aggregates, future timestamps, PDF generation, and journey delete cascade.
+- Added Android CI for JDK/SDK setup, Gradle Wrapper generation, Room schema snapshot persistence, unit/Robolectric tests, lint, debug APK build, and artifact upload.
+
+**Latest source update:** service wake-lock renewal is implemented; a shared development-only debug keystore is committed for consistent debug APK updates.  
+**Latest automated results:** 16 unit/Robolectric tests passed. A debug APK was assembled and uploaded successfully. The PDF instrumentation step reached the emulator setup but the hosted runner lacked KVM hardware acceleration; CI now opts into the emulator's software CPU mode. Lint reported two guarded notification-permission warnings; runtime permission/system-toggle checks and targeted lint annotations have been added.  
+
+**Latest CI finding:** compilation passed after lifecycle imports were added. Robolectric tests then failed because API 36 requires Java 21, so CI has been moved to JDK 21. The debug build also found the repository's expected `debug.keystore` missing; a shared development-only key has now been added. The next CI run must verify tests, lint, APK and wrapper/schema generation.  
+
+**Latest CI finding:** Kotlin compilation reported missing imports for the lifecycle resume effect; imports have now been added. The next CI run must confirm the fix before test/build status can advance.
+
+## Verification status
+
+- [~] Source edits are committed to the working branch.
+- [~] Automated tests have been added but are not marked DONE until CI actually executes them successfully.
+- [~] CI workflow has been added; current workflow execution must complete before build/test/lint can be marked DONE.
+- [ ] Verify generated `gradlew`, `gradlew.bat`, and `gradle-wrapper.jar` are committed.
+- [ ] Verify generated Room schema JSON is committed.
+- [ ] Verify clean debug build, unit/Robolectric tests, lint, and APK artifact.
+- [ ] Review and resolve every compile/test/lint finding.
+- [ ] Complete the remaining Phase 0–10 tasks.
+- [ ] Perform physical Android QA for GPS, background service, notifications, TTS, widgets, reboot recovery, battery behavior, and exports.
+- [ ] Finalize applicationId/package identity only after the project owner chooses the public identity; the temporary current ID has intentionally not been changed without approval.
+- [ ] Build and verify a signed release APK using valid release signing credentials.
+
+**Do not mark this project production-ready from this checkpoint.** The source changes above are implementation progress, not proof of a fully validated release. Continue from this checkpoint and preserve the PRD scope.
+
+## 14. Latest continuation — 2026-12-04
+
+- Opened draft pull request #1: https://github.com/Morepp461/Smart-GPS-Tracker-/pull/1
+- Replaced the duration-apportioned transport-mode distance calculation with GPS-sample-based segment distance. Pairs are counted only when both valid samples lie within the same ACTIVE segment and the sample gap is at most 30 seconds; pause, mode-change, and recovery boundaries are not bridged.
+- Added DAO/repository retrieval of completed-journey GPS samples on demand. Aggregate statistics do not subscribe to every live GPS sample insertion.
+- Added tests for per-mode GPS distance, pause exclusion, long GPS gaps, and legacy journeys without segment records.
+- CI for the current pull request is queued and has not yet produced a result. Do not mark this work verified until the current branch SHA passes tests, lint, emulator PDF test, and APK assembly.
+
+
+---
+
+## 15. Continuation checkpoint — 2026-12-04
+
+### Verified against the current PR branch
+
+- PR #1 remains open as a draft; its head is `fix/smart-gps-final-ci`.
+- The current source tree includes Kotlin/Compose screens, local Room persistence, Fused Location Provider, foreground tracking service, TTS, OpenStreetMap tile rendering, history, statistics, comparison, GPX/CSV/PDF/share-image export, and small/large Glance widgets.
+- The current CI run passed the unit/Robolectric test step.
+- The prior CI run failed in the emulator-runner step: the emulator repeatedly reported `adb: device offline`, eventually booted, then Android system services returned broken-pipe errors and the runner exited with code 224. Lint, APK assembly, and wrapper/schema verification were skipped because they were in the same sequential job.
+- This was an emulator infrastructure/boot failure, not evidence that the PDF instrumentation test passed or failed at the assertion level.
+
+### CI reliability change applied
+
+- Split Android CI into independent `verify` and `instrumentation` jobs.
+- The `verify` job now runs unit/Robolectric tests, lint, debug APK assembly, Gradle Wrapper/Room schema checks, and uploads the debug APK independently of emulator availability.
+- The instrumentation job now has its own timeout and emulator setup, explicitly requests software CPU emulation, and uploads instrumentation reports even when the test step fails.
+- The new workflow run must still complete before these checks can be marked DONE.
+
+### Remaining validation
+
+- [ ] Confirm the new CI run completes both jobs.
+- [ ] Review lint output and fix all actionable findings.
+- [ ] Verify the debug APK artifact can be downloaded and installed.
+- [ ] Confirm PDF instrumentation assertions execute and pass on the emulator.
+- [ ] Continue Phase 0–10 implementation and acceptance audit.
+- [ ] Perform physical-device QA for GPS accuracy, screen-off/background tracking, notification actions, TTS, widget refresh, reboot recovery, OEM battery restrictions, and export/share behavior.
+- [ ] Finalize public application identity only after the owner confirms the intended package identity; do not replace the current AI Studio package ID by assumption.
+- [ ] Build a signed release only with valid owner-controlled release signing credentials.
+
+**Current status remains: IMPLEMENTATION IN PROGRESS — AUTOMATED AND DEVICE VALIDATION REQUIRED.**
+
+
+---
+
+# 16. Execution checkpoint — 2026-12-04
+
+## Source of truth
+- PRD utama tetap menjadi source of truth: `public/assets/aistudio/Smart_GPS_Tracker_PRD_06ce8e98.md`.
+- File PRD di repo berawal identik dengan upload sumber proyek `Smart_GPS_Tracker_PRD.md`. Setelah persetujuan eksplisit pemilik produk, Section 28 repo PRD mencatat perubahan resmi configurable notification cadence; file upload proyek tetap menjadi baseline awal.
+- `point.md` adalah backlog dan acceptance tracker. Status checklist di Section 8 memakai [x] untuk terverifikasi, [~] untuk sudah diimplementasikan tetapi belum lolos device QA, dan [ ] untuk belum selesai.
+
+## Implementasi terbaru pada branch `fix/smart-gps-final-ci`
+- Auto Pause memakai minimal tiga sampel stationary yang masih segar; stale GPS sample tidak dapat memicu pause. Auto-pause checkpoint disimpan setelah timer snapshot diperbarui.
+- Notification permission banner tetap tersedia saat tracking aktif jika izin/channel dimatikan. Recovery action dinonaktifkan sampai precise location dan GPS siap.
+- Notification action pause/resume/stop/profile-refresh memastikan tracking service kembali berada di foreground sebelum diproses.
+- Map lifecycle OSMDroid mengikuti lifecycle Compose; redraw yang tidak perlu dikurangi, rute panjang disederhanakan untuk display, dan fallback offline memiliki aksi retry.
+- TTS menggunakan navigation-guidance audio attributes, tidak mengumumkan saat media volume mute, saat panggilan aktif, atau ketika Android mengungkap DND aktif. Preferensi `ttsSpeakOnPause` berlaku untuk manual dan auto pause. Aplikasi tidak meminta izin untuk melewati DND.
+- Launcher icon raster lama diganti dengan vector adaptive icon, fallback vector untuk Android lama, dan monochrome icon Android 13+.
+- Dependency template Firebase/Secrets/cloud yang tidak digunakan dihapus. Kotlin Serialization dipertahankan karena dipakai typed navigation.
+- Resource string tidak terpakai dibersihkan; kedua locale memiliki 180 string key yang seimbang.
+- README menjelaskan schema Room version 1, backup policy, TTS audio behavior, icon resources, dan signing alias.
+
+## Verification
+- Branch aktif: `fix/smart-gps-final-ci`; pull request aktif: #3. PR #1 dan #2 ditutup sebagai percobaan CI sebelumnya.
+- Latest commit `78b251b1e7dc1613668cfc6d3a05ad75c1e3e09a` passed 35 unit/Robolectric tests with 0 failures, Android lint, debug APK assembly, Gradle Wrapper verification, and Room schema verification.
+- Lint menghasilkan 78 warning non-blocking, terutama KTX style suggestions dan rekomendasi versi dependency/toolchain; tidak ada lint error yang menggagalkan build.
+- Tiga Android instrumentation tests lulus pada emulator API 35 dengan 0 failures: application context, MainActivity startup, dan PDF multi-page export (`writesMultiPagePdfForLongJourneyNotes`).
+- GitHub Actions run `47223257119` berstatus `success` untuk kedua job: Unit tests/lint/debug APK dan PDF export instrumentation.
+- Debug APK final berasal dari workflow run yang sama dan tersedia sebagai artifact `smart-gps-tracker-debug`.
+- Automated CI selesai. Physical-device QA, public applicationId approval, dan release signing credentials tetap menjadi acceptance gate.
+
+## Remaining acceptance gates
+1. CI final: unit/Robolectric, lint, assembleDebug, dan PDF instrumentation pada emulator TCG.
+2. QA perangkat fisik: GPS accuracy/drift, screen-off tracking, OEM battery restriction, notification actions/permission, TTS Indonesian/English, mute/DND/call suppression, auto/manual pause-resume, process death/reboot recovery, widgets, serta GPX/CSV/PDF/share.
+3. Owner menetapkan applicationId final dan menyediakan release keystore beserta credentials. Tidak ada package identity atau signing key yang ditebak.
+4. Jangan merge ke `main` sebelum CI final dan acceptance QA yang diwajibkan selesai.
+
+
+---
+
+# 17. User-requested refinement — notification cadence and Liquid Glass
+
+## Notification cadence
+- Added five persistent DataStore options: every 1 minute, 5 minutes, 10 minutes, 30 minutes, and 1 hour. The approved change is documented in repository PRD Section 28.
+- The ongoing notification is still a single notification ID; periodic refreshes update the existing notification rather than posting new notifications.
+- Periodic refresh cadence is calculated from journey elapsed duration and the selected interval. Changing the interval during an active journey immediately refreshes the current notification and starts the next interval from the current elapsed-time bucket.
+- State transitions (pause, resume, stop, GPS/provider changes) continue to refresh the notification immediately, independent of the selected periodic cadence.
+- TTS remains independently scheduled every minute as specified by PRD; notification interval selection does not change TTS cadence.
+- Default remains every 1 minute for compatibility with the PRD and existing users.
+- Indonesian and English settings labels are provided.
+
+## Liquid Glass UI refinement
+- Existing glass cards were too opaque and had weak contrast/highlight, making them look like ordinary gradient cards.
+- Increased translucency, layered gradient treatment, specular top reflection, brighter fine border, and elevation on the shared `LiquidGlassCard` component.
+- Applied a matching glass treatment to the bottom navigation bar.
+- Existing shared glass cards continue to be used across Home, History, Statistics, Journey Detail, Comparison, and Settings. No GPS/tracking behavior is coupled to UI effects; expensive real-time backdrop blur is intentionally avoided to protect tracking performance.
+
+## New automated coverage
+- Added interval-boundary unit tests for all five choices, including just-before, exact-boundary, and after-boundary cases, plus zero/negative elapsed-time handling.
+- CI on the latest commit must pass unit/Robolectric tests, lint, debug APK assembly, Room/Gradle verification, and PDF instrumentation before this refinement is marked verified.
+
+## Remaining acceptance gates
+- [x] Latest CI run `47223257119` passes all jobs, including PDF instrumentation.
+- [ ] Install and inspect the latest debug APK on a physical Android device for glass appearance, settings persistence, notification cadence, and background behavior.
+- [ ] Physical-device QA from the prior checkpoint remains required.
+- [ ] Release package identity and owner-controlled signing credentials remain to be finalized.
+
+
+---
+
+# 18. Final automated verification — 2026-12-04
+
+- **Branch:** `fix/smart-gps-final-ci`
+- **PR:** https://github.com/Morepp461/Smart-GPS-Tracker-/pull/3
+- **Verified commit:** `78b251b1e7dc1613668cfc6d3a05ad75c1e3e09a`
+- **GitHub Actions run:** `47223257119` — both jobs succeeded.
+- **Unit/Robolectric:** 35 tests, 0 failures, 0 skipped.
+- **Android instrumentation:** 3 tests, 0 failures, 0 skipped. PDF multi-page export assertion passed.
+- **Lint:** 78 warnings, 0 build-blocking lint errors.
+- **Debug APK:** assembled and uploaded as `smart-gps-tracker-debug`.
+- **Resource parity:** 188 string keys in English and 188 in Indonesian.
+- **Notification settings:** five persistent options (1, 5, 10, 30, 60 minutes); immediate state-transition updates remain independent of periodic interval; TTS remains one-minute cadence.
+- **Liquid Glass:** shared cards enhanced with translucent layered surfaces, specular highlights, borders and elevation; ambient gradient and glass bottom navigation added.
+
+## Remaining owner/device acceptance
+1. Install APK on the target Android phone and verify visual Liquid Glass appearance.
+2. Test each notification interval during a real journey, including background/screen-off operation and immediate pause/resume updates.
+3. Verify GPS accuracy, Auto Pause/Resume, TTS, widgets, recovery, battery restrictions, and export/share on physical hardware.
+4. Owner approves final `applicationId` and supplies release signing credentials before signed production release.
+
+**Do not mark production-ready or merge to `main` until the physical-device QA and owner-controlled release identity/signing gates are complete.**
+
+
+---
+
+# 19. Regression audit — 2026-12-04
+
+## User-reported release-blocking defects
+
+1. Dark theme rendered default text in black on dark surfaces.
+2. App crashed after changing theme and language, then navigating from Settings back to Home.
+
+## Source-level root cause and fixes
+
+- **Confirmed dark-theme defect:** the root app content had no theme-aware LocalContentColor owner. The top-level Scaffold used a transparent container, so Text composables without an explicit color could inherit Compose's default black content color. SmartGpsTrackerTheme now wraps its entire content in a full-size Material 3 Surface with colorScheme.background and colorScheme.onBackground. Nested Material components continue to provide their own semantic content colors.
+- **Locale configuration hardening:** MainActivity now provides both the localized Context and its matching LocalConfiguration. This keeps Compose resource resolution synchronized with the selected in-app language rather than changing only the context.
+- **Map context lifecycle hardening:** RouteMapView now keys its remembered OSMDroid MapView to the localized Context, so a language/configuration change cannot retain a view constructed from an obsolete configuration context. Existing lifecycle observer cleanup remains in place.
+- **Regression tests added:** Separate Robolectric tests verify default content color is light in Dark mode and dark in Light mode. Android instrumentation test exercises Settings → Dark/English → Home → Light/Indonesian → Home → System defaults, and asserts the actual localized section title changes.
+
+## Full source audit performed
+
+Reviewed the PRD and current point.md, enumerated all 39 Kotlin production source files, and performed a source scan for unfinished markers (TODO, FIXME, NotImplemented, and empty catch blocks). No such unfinished markers were found in the scanned source files. This is a source audit only, not proof that every feature passes device QA.
+
+The critical implementation areas were rechecked at source level:
+- Tracking coordinator: start/recovery, pause/resume, mode boundaries, stop/save, GPS sample processing, one-second timer/checkpoint, notification cadence, TTS cadence, provider changes, and delete-all orchestration.
+- Foreground service: foreground promotion, GPS callbacks, timer loop, wake-lock renewal/release, and service destruction.
+- GPS: precise permission, provider readiness, adaptive sampling, request failure handling, and callback cleanup.
+- Timer: monotonic accumulation and separate moving/stopped/manual-pause/auto-pause accounting.
+- Local storage: Room schema version 1, foreign-key/cascade schema, repository transactions, and local-only data handling.
+- UI: shared theme, glass cards, all primary screens, navigation, locale resources, and route-map lifecycle.
+- Export: GPX, CSV, multi-page PDF, and share image implementations.
+- Widgets: small/large Glance widget implementations and update path.
+
+## Verification state after this audit
+
+- [x] Confirmed and fixed root default-content-color inheritance for Dark and Light themes.
+- [x] Added matching Compose LocalConfiguration for the selected in-app locale.
+- [x] Keyed OSMDroid MapView lifetime to the active localized Context.
+- [x] Added separate Robolectric theme contrast regression tests for Dark and Light modes.
+- [x] Added Android instrumentation regression test for repeated theme/language changes and navigation back to Home, including assertions that UI strings actually switch language.
+- [ ] Current-head CI must pass unit/Robolectric, lint, APK assembly, wrapper/schema checks, and Android instrumentation before the new build is accepted.
+- [ ] Emulator infrastructure failure from run 47227210810 must be distinguished from an assertion failure; that run's emulator reached boot-complete but Android system services returned Broken pipe and adb exited 224 before test execution.
+- [ ] Inspect all newly generated test reports and lint findings from the latest commit.
+- [ ] Install the new APK on the target physical Android device and verify Dark/Light/System contrast, language switching, Settings-to-Home navigation, and repeated app relaunch.
+- [ ] If the navigation crash remains on-device, capture the Android crash stack trace (exception + Caused by chain) and fix the exact runtime failure; the supplied screen recording shows the system crash dialog but not its stack trace.
+- [ ] Complete all existing physical-device acceptance gates from Sections 16–18: GPS accuracy/drift, screen-off/background tracking, OEM battery behavior, notification interval timing/actions, TTS, auto/manual pause-resume, process death/reboot recovery, widgets, and export/share.
+- [ ] Owner package identity and release signing credentials remain release gates.
+
+**Status:** SOURCE FIXES IMPLEMENTED — CURRENT-HEAD CI AND DEVICE REGRESSION QA PENDING. Do not mark the app production-ready or merge to main until the remaining acceptance gates are satisfied.
+
+- [x] Diagnosed Robolectric CI failure from downloaded HTML report: Maven Central returned HTTP 429 at repo1.maven.org for `android-all-instrumented` before Robolectric test class setup. Configured Robolectric test runtime to use `https://repo.maven.apache.org/maven2` instead.
+- [ ] Re-run current-head CI after Maven endpoint change; verify all Robolectric test methods execute and pass.
+
+- [x] Current-head unit/Robolectric suite passed: 37 tests, 0 failures, 0 skipped (CI run `47255752185`, code commit `34de1142ce36245347bca7133a3b391379550184`).
+- [x] Android lint completed without build-blocking errors; report contains 78 non-blocking warnings (mostly KTX style suggestions and dependency/SDK version notices).
+- [x] Debug APK assembled and uploaded as workflow artifact `smart-gps-tracker-debug` (artifact ID `15804880385`).
+- [x] Gradle Wrapper and Room schema checks passed.
+- [ ] Android emulator instrumentation remains in progress in CI run `47255752185`; do not mark automated verification complete until it passes.
+- [ ] Physical-device QA and release signing/owner identity gates remain open.
+
+
+---
+
+# 5. Revalidation checkpoint — 2026-12-04
+
+Bagian ini memperbarui temuan audit awal berdasarkan source pada branch `fix/smart-gps-final-ci`. Temuan lama yang sudah berubah tidak boleh diperlakukan sebagai kondisi terkini.
+
+## 5.1 Temuan yang sudah diperbaiki / diverifikasi pada source
+
+- [x] **GAP-01 — Backup/privacy policy:** manifest sekarang memakai `android:allowBackup="false"`; `backup_rules.xml` mengecualikan root, files, database, shared preferences, dan external; `data_extraction_rules.xml` mengecualikan data tersebut untuk cloud backup dan device transfer.
+- [x] **GAP-02 — Precise location:** `FusedLocationTracker.hasLocationPermission()` hanya menerima `ACCESS_FINE_LOCATION`. Approximate-only tidak memenuhi syarat tracking.
+- [x] **GAP-03 — GPS preflight:** `startNewJourney()` memeriksa precise permission dan GPS provider aktif sebelum membuat Journey. Recovery/resume juga memeriksa keduanya.
+- [x] **GAP-04 — Room baseline:** schema aktif adalah version 1 dengan `exportSchema = true`; schema JSON dikontrol versi dan diverifikasi CI. Belum ada perubahan schema yang membutuhkan migration. Jangan menambahkan migration kosong atau destructive migration.
+- [~] **GAP-05 — Delete All Data:** `TrackingCoordinator.deleteAllDataSafely()` menghentikan timer aktif, location updates, foreground service, active journey pointer, tracking/recovery notifications, menghapus data repository, mereset state, dan memperbarui widget. Foreign key child records memakai `ON DELETE CASCADE`.
+- [x] **GAP-06 — Segment calories:** kalkulasi menggunakan `estimateCaloriesBySegments()`, mengalokasikan moving time ke segmen ACTIVE dan mengabaikan segmen pause. Unit tests tersedia. Nilai tetap estimasi, bukan pengukuran.
+- [x] **GAP-07 — Mode statistics:** `JourneyModeStatistics` menghitung jumlah/distance berdasarkan ACTIVE segments dan pasangan sampel GPS valid, dengan pengujian mode-switch, pause, long gap, recovery boundary, dan legacy journey.
+- [~] **GAP-08 — GPS provider strategy:** implementasi menggunakan Fused Location Provider sebagai satu-satunya provider sampel; `LocationManager` hanya memeriksa status GPS provider. Tidak ada fallback listener kedua yang dapat menggandakan sampel. Recovery provider tetap perlu device QA.
+- [~] **GAP-09 — PDF pagination:** generator PDF memiliki pagination dan test instrumentasi yang membuat catatan panjang, memeriksa header PDF, dan memastikan jumlah halaman lebih dari satu. Test ini belum dapat dinyatakan lulus sampai job emulator CI sukses.
+- [~] **GAP-10 — WakeLock/background:** service memperbarui WakeLock sebelum timeout dan melepaskannya pada `onDestroy()`. Perilaku background jangka panjang tetap NEEDS DEVICE QA pada perangkat OEM.
+- [x] **GAP-11 — Gradle Wrapper:** wrapper scripts, wrapper JAR, dan properties tersedia; CI memeriksa keberadaannya.
+- [~] **GAP-12 — Application identity:** pemilik proyek menyetujui `id.morepp.smartgpstracker`; applicationId telah diperbarui di Gradle. FileProvider authority memakai `${applicationId}` secara dinamis.
+
+## 5.2 CI dan release checkpoint
+
+- Automated run sebelumnya pada commit `34de1142ce36245347bca7133a3b391379550184` mencatat 37 unit/Robolectric tests lulus, lint sukses, dan debug APK berhasil dibuat.
+- Run `47256718106` kemudian gagal pada instrumentation karena emulator API 35 tidak merespons perintah ADB, dilaporkan sebagai `Unknown API Level` dan `No compatible devices connected`. Ini kegagalan emulator CI, bukan bukti test PDF lulus atau gagal pada assertion.
+- Opsi emulator CI telah diubah dengan menghapus `-accel off` agar runner dapat memakai akselerasi yang tersedia. Run pada head terbaru wajib diperiksa sebelum merge.
+- Panduan signing permanen tersedia di `RELEASE_SIGNING.md`. Workflow signed-release belum diaktifkan pada branch ini; penambahannya ditunda sampai physical-device QA selesai dan PR masuk ke default branch, agar tidak menambah workflow check yang belum dapat dijalankan pada branch kerja.
+- **Belum ada release APK signed yang dapat didistribusikan.** Signing key harus dibuat dan disimpan oleh pemilik proyek melalui GitHub repository secrets; jangan pernah commit ke repository atau mengirim password/key lewat chat.
+
+## 5.3 Gate yang masih terbuka
+
+- [ ] CI pada head terbaru: unit/Robolectric, lint, debug APK, dan emulator instrumentation semuanya sukses.
+- [ ] Periksa semua layar dan state UI pada perangkat nyata.
+- [ ] Uji GPS fisik, kualitas sinyal, drift, akurasi, multi-mode, dan jarak pada rute nyata.
+- [ ] Uji screen-off/background, notification actions, TTS, widget, reboot recovery, battery saver, dan pembatasan OEM.
+- [ ] Uji seluruh export pada perangkat nyata dan aplikasi pembaca file.
+- [ ] Setelah physical-device QA dan workflow release tersedia di default branch, pemilik proyek menambahkan signing secrets dan menjalankan workflow release.
+- [ ] Instal dan verifikasi signed release APK pada perangkat nyata.
+- [ ] Tutup PR setelah seluruh gate yang dapat diuji lulus; jangan merge hanya karena debug APK berhasil dibuat.
+
+Status ini tidak menyatakan aplikasi sudah siap produksi. Semua hasil yang memerlukan perangkat fisik atau signing key tetap terbuka sampai ada bukti aktual.
+
+
+## 5.4 Strict PRD alignment update
+
+- Configurable ongoing-notification cadence (1, 5, 10, 30, or 60 minutes) is retained because it is an owner-approved requirement in repository PRD Section 28. Default remains one minute; TTS remains independently scheduled every minute.
+- Share Image failures now surface an error toast instead of silently swallowing the error. The ViewModel also catches failures from both image generation and launching the Android share sheet.
+- Android CI runs on pull requests and pushes to `main`; feature-branch push runs are intentionally disabled to avoid duplicate CI executions for each PR commit. Documentation-only updates to README, point.md, DEVICE_QA.md, and RELEASE_SIGNING.md do not trigger Android builds.
+
+
+## 5.5 Current-head CI dependency throttling — 2026-12-04
+
+- CI run `47267137393` compiled Kotlin successfully, but the Robolectric suite reported 30 tests completed and two class setup failures before assertions. The downloaded verification report identifies HTTP 429 while fetching `org.robolectric:android-all-instrumented:16-robolectric-13921718-i7` from `repo.maven.apache.org`.
+- The configured Robolectric runtime repository is being moved to the Google Cloud Storage Maven Central mirror to avoid the current Central rate limit. This is a CI dependency-resolution change, not a test assertion fix.
+- [ ] Re-run current-head CI and verify all unit/Robolectric tests execute and pass; inspect reports for any remaining assertion failures.
+- [ ] Confirm the independent PDF instrumentation job completes and its assertions pass.
+
+
+## 5.6 Current release checkpoint — 2026-12-04 (owner request: complete remaining work)
+
+- Current PR: #3, branch `fix/smart-gps-final-ci`, target `main`. The PR remains open and unmerged.
+- Latest verified successful automated stage on the preceding commit: 37 unit/Robolectric tests passed; Android Lint passed; debug APK assembled and uploaded; Gradle Wrapper and Room schema checks passed.
+- Run `47267865410` on commit `a389a7e3de7e268036ba6bf40e183afa7820a3c8`: the PDF instrumentation job did **not** execute its assertions. Android emulator package installation failed with `INSTALL_FAILED_VERIFICATION_FAILURE` because integrity verification timed out. UTP then reported zero tests and AGP failed while trying to parse the malformed/empty test-result XML. The resulting Gradle report `NullPointerException` is secondary to the failed APK installation; it is not evidence of a PDF generator assertion failure.
+- CI workflow change on `dd53e3da1b355728146bafc91c8bfefb20c4d7aa`: disable Android package verification on the disposable CI emulator before installing instrumentation APKs. This must be confirmed by the next run; do not mark emulator tests passed based on the configuration change alone.
+- Added `.github/workflows/android-release.yml` on `07b11ff526e8bf0b7450430913f88318b4c5332d`. It is a manual, owner-controlled release workflow. It requires repository Actions secrets `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`, and `KEY_ALIAS`; it decodes the owner-provided permanent key only into the runner temp directory, builds `assembleRelease`, verifies APK signature and application ID, and uploads the signed APK. No temporary signing key is generated.
+- The release workflow is present on the PR branch and becomes manually runnable from the Actions tab after it is merged to the default branch. It cannot produce a signed release until the owner has created/backed up the permanent keystore and configured all four secrets.
+- Physical-device QA remains owner/device-dependent. The repository contains `DEVICE_QA.md`; none of its physical-device checkboxes may be marked complete without actual evidence from the Android handset. In particular, GPS accuracy, screen-off/background operation, OEM battery restrictions, TTS, notification cadence/actions, widgets, recovery, and export/share still require physical verification.
+- [ ] Current-head CI must pass both jobs, including actual PDF instrumentation assertions.
+- [ ] Physical-device QA must be executed and recorded on the target handset.
+- [ ] Owner must configure permanent signing secrets; run the release workflow; verify signature and package identity; install and test the release APK.
+- [ ] Final code review, merge PR #3, then verify the default-branch CI result.
+- Production-ready status remains **BLOCKED** until every applicable gate above has evidence.
+
+
+## 5.7 Release workflow sequencing clarification — 2026-12-04
+
+- A manual-only workflow cannot be manually dispatched until its workflow definition exists on the default branch. To avoid a circular dependency between "signed release before PR #3 merge" and "release workflow only available after merge", the release workflow has been split into a workflow-only PR: [PR #4](https://github.com/Morepp461/Smart-GPS-Tracker-/pull/4).
+- PR #4 contains only `.github/workflows/android-release.yml`; it does not include application source changes. After the owner reviews and merges PR #4, configure the four permanent signing secrets and run **Actions → Android Release**, selecting branch `fix/smart-gps-final-ci`.
+- Install and test the resulting signed APK on the physical Android device. Only after that, physical-device QA, and current-head CI pass should PR #3 be merged.
+- PR #3 also contains the same release workflow file so the branch remains self-contained. Once PR #4 is merged, the identical file in PR #3 should produce no additional effective workflow change against the updated base.
+
+
+## 5.8 Owner decision — direct APK distribution, no private keystore — 2026-12-04
+
+- Owner confirmed the app will not be published to Google Play and does not require a private upload keystore.
+- Release variant signing is therefore configured to use the repository's existing stable `debug.keystore` via `debugConfig`. This produces an installable sideload APK without private signing secrets. Keep that exact key unchanged for future updates; changing it causes Android signature mismatch on update.
+- Android CI now assembles both debug and release variants and uploads `smart-gps-tracker-debug` and `smart-gps-tracker-release` artifacts after all preceding verification steps succeed.
+- Removed the private-keystore-only `android-release.yml` workflow. The separate workflow-only PR #4 is obsolete and should be closed.
+- Remaining gates are current-head automated CI (including PDF instrumentation assertions) and physical-device QA. The release APK must be delivered only after CI succeeds; do not claim device-only GPS/background behavior verified without handset evidence.

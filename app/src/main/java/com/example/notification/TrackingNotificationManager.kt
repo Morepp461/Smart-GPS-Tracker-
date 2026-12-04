@@ -1,6 +1,7 @@
 package com.example.notification
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -60,7 +61,7 @@ class TrackingNotificationManager(private val context: Context) {
         totalDurationMs: Long,
         distanceMeters: Double,
         currentSpeedKmh: Double?,
-        averageSpeedKmh: Double
+        averageSpeedKmh: Double?
     ): Notification {
         ensureChannels(language)
         val resCtx = LocaleHelper.localizedContext(context, language)
@@ -80,7 +81,7 @@ class TrackingNotificationManager(private val context: Context) {
         val currentSpeedText = currentSpeedKmh?.let {
             "${Formatters.formatSpeedKmh(it)} $speedUnit"
         } ?: unavailable
-        val avgSpeedText = "${Formatters.formatSpeedKmh(averageSpeedKmh)} $speedUnit"
+        val avgSpeedText = averageSpeedKmh?.let { "${Formatters.formatSpeedKmh(it)} $speedUnit" } ?: unavailable
 
         val title = "${resCtx.getString(R.string.app_name)} • $statusLabel"
         val summaryLine = "$durationText  •  $distanceText"
@@ -141,15 +142,16 @@ class TrackingNotificationManager(private val context: Context) {
             .build()
     }
 
+    @SuppressLint("MissingPermission") // Runtime permission is checked by hasNotificationPermission().
     fun updateTrackingNotification(
         language: AppLanguage,
         status: JourneyStatus,
         totalDurationMs: Long,
         distanceMeters: Double,
         currentSpeedKmh: Double?,
-        averageSpeedKmh: Double
+        averageSpeedKmh: Double?
     ) {
-        if (!hasNotificationPermission()) return
+        if (!hasNotificationPermission(TRACKING_CHANNEL_ID)) return
         val notification = buildTrackingNotification(
             language = language,
             status = status,
@@ -163,8 +165,9 @@ class TrackingNotificationManager(private val context: Context) {
         }
     }
 
+    @SuppressLint("MissingPermission") // Runtime permission is checked by hasNotificationPermission().
     fun showRecoveryNotification(language: AppLanguage = AppLanguage.SYSTEM) {
-        if (!hasNotificationPermission()) return
+        if (!hasNotificationPermission(RECOVERY_CHANNEL_ID)) return
         ensureChannels(language)
         val resCtx = LocaleHelper.localizedContext(context, language)
         val openIntent = PendingIntent.getActivity(
@@ -194,8 +197,14 @@ class TrackingNotificationManager(private val context: Context) {
         }
     }
 
-    fun hasNotificationPermission(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    fun cancelTrackingNotification() {
+        runCatching {
+            NotificationManagerCompat.from(context).cancel(TRACKING_NOTIFICATION_ID)
+        }
+    }
+
+    fun hasNotificationPermission(channelId: String = TRACKING_CHANNEL_ID): Boolean {
+        val runtimePermissionGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS
@@ -203,5 +212,14 @@ class TrackingNotificationManager(private val context: Context) {
         } else {
             true
         }
+        if (!runtimePermissionGranted || !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            return false
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = context.getSystemService(NotificationManager::class.java)
+                ?.getNotificationChannel(channelId)
+            if (channel?.importance == NotificationManager.IMPORTANCE_NONE) return false
+        }
+        return true
     }
 }

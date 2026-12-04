@@ -18,11 +18,13 @@ class AutoPauseController(
     private val requiredMovingSamplesForResume: Int = 2
 ) {
     private var stationarySinceMs: Long? = null
+    private var lastStationarySampleMs: Long? = null
     private var consecutiveStationaryCount: Int = 0
     private var consecutiveMovingCount: Int = 0
 
     fun reset() {
         stationarySinceMs = null
+        lastStationarySampleMs = null
         consecutiveStationaryCount = 0
         consecutiveMovingCount = 0
     }
@@ -44,6 +46,7 @@ class AutoPauseController(
 
         if (isMovingSample) {
             stationarySinceMs = null
+            lastStationarySampleMs = null
             consecutiveStationaryCount = 0
             consecutiveMovingCount++
 
@@ -60,6 +63,7 @@ class AutoPauseController(
                 if (stationarySinceMs == null) {
                     stationarySinceMs = sampleTimestampMs
                 }
+                lastStationarySampleMs = sampleTimestampMs
                 consecutiveStationaryCount++
                 val elapsedStationary = sampleTimestampMs - (stationarySinceMs ?: sampleTimestampMs)
                 if (autoPauseEnabled &&
@@ -84,8 +88,13 @@ class AutoPauseController(
     ): AutoPauseAction {
         if (currentStatus != JourneyStatus.TRACKING || !autoPauseEnabled) return AutoPauseAction.NONE
         val start = stationarySinceMs ?: return AutoPauseAction.NONE
+        val lastSample = lastStationarySampleMs ?: return AutoPauseAction.NONE
         val elapsedStationary = nowMs - start
-        if (consecutiveStationaryCount >= 1 && elapsedStationary >= stationaryDelayMs) {
+        val lastSampleAgeMs = nowMs - lastSample
+        // Never infer that the user stopped from a single point or stale GPS data.
+        if (consecutiveStationaryCount < requiredStationarySamples) return AutoPauseAction.NONE
+        if (lastSampleAgeMs < 0L || lastSampleAgeMs > stationaryDelayMs) return AutoPauseAction.NONE
+        if (elapsedStationary >= stationaryDelayMs) {
             return AutoPauseAction.TRIGGER_AUTO_PAUSE
         }
         return AutoPauseAction.NONE

@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.location.LocationManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,6 +59,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
+import android.app.NotificationManager
+import com.example.notification.TrackingNotificationManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.R
 import com.example.map.RouteMapView
 import com.example.model.GpsStatus
@@ -90,54 +96,39 @@ fun HomeTrackingScreen(
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.ACCESS_FINE_LOCATION
-            ) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        )
-    }
-
-    var hasBackgroundLocation by remember {
-        mutableStateOf(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.ACCESS_BACKGROUND_LOCATION
-                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            } else true
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         )
     }
 
     var hasNotificationPermission by remember {
         mutableStateOf(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                 ContextCompat.checkSelfPermission(
                     context,
                     Manifest.permission.POST_NOTIFICATIONS
-                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            } else true
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED) &&
+                areTrackingNotificationsEnabled(context)
         )
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        hasForegroundLocation = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        hasNotificationPermission = areTrackingNotificationsEnabled(context)
     }
 
     val fgLocationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
-        hasForegroundLocation =
-            result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-    }
-
-    val bgLocationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasBackgroundLocation = granted
+        hasForegroundLocation = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
     }
 
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasNotificationPermission = granted
+    ) {
+        hasNotificationPermission = areTrackingNotificationsEnabled(context)
     }
 
     var selectedMode by rememberSaveable { mutableStateOf(TransportMode.WALKING) }
@@ -146,7 +137,6 @@ fun HomeTrackingScreen(
 
     var showStopConfirmDialog by remember { mutableStateOf(false) }
     var showSwitchModeDialog by remember { mutableStateOf(false) }
-    var dismissedBgBanner by rememberSaveable { mutableStateOf(false) }
     var dismissedNotifBanner by rememberSaveable { mutableStateOf(false) }
 
     Box(
@@ -182,6 +172,21 @@ fun HomeTrackingScreen(
                     }
                 }
 
+                trackingState.errorMessageResId?.let { messageResId ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = stringResource(messageResId),
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+
                 // Contextual Permission Prompts
                 if (!hasForegroundLocation) {
                     PermissionBannerCard(
@@ -199,37 +204,26 @@ fun HomeTrackingScreen(
                         },
                         testTag = "grant_location_permission_button"
                     )
-                } else if (!hasBackgroundLocation && !dismissedBgBanner && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    PermissionBannerCard(
-                        icon = Icons.Filled.Security,
-                        title = stringResource(R.string.permission_background_title),
-                        body = stringResource(R.string.permission_background_rationale),
-                        actionLabel = stringResource(R.string.allow_background),
-                        onAction = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                            data = Uri.fromParts("package", context.packageName, null)
-                                        }
-                                    )
-                                }
-                            } else {
-                                bgLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-                            }
-                        },
-                        onDismiss = { dismissedBgBanner = true },
-                        testTag = "grant_background_location_button"
-                    )
                 }
 
-                if (!hasNotificationPermission && !dismissedNotifBanner && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (!hasNotificationPermission && !dismissedNotifBanner) {
                     PermissionBannerCard(
                         icon = Icons.Filled.Notifications,
                         title = stringResource(R.string.permission_notification_title),
                         body = stringResource(R.string.permission_notification_rationale),
                         actionLabel = stringResource(R.string.grant_permission),
-                        onAction = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                        onAction = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                openNotificationSettings(context)
+                            }
+                        },
                         onDismiss = { dismissedNotifBanner = true },
                         testTag = "grant_notification_permission_button"
                     )
@@ -293,6 +287,10 @@ fun HomeTrackingScreen(
                                     Manifest.permission.ACCESS_COARSE_LOCATION
                                 )
                             )
+                        } else if (!isDeviceLocationEnabled(context)) {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                            }
                         } else {
                             onStartJourney(journeyTitle, selectedMode, customModeText)
                             journeyTitle = ""
@@ -368,6 +366,28 @@ fun HomeTrackingScreen(
                     }
 
                     GpsStatusBadge(status = trackingState.gpsStatus)
+                }
+
+                if (!hasNotificationPermission) {
+                    PermissionBannerCard(
+                        icon = Icons.Filled.Notifications,
+                        title = stringResource(R.string.permission_notification_title),
+                        body = stringResource(R.string.permission_notification_rationale),
+                        actionLabel = stringResource(R.string.grant_permission),
+                        onAction = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                openNotificationSettings(context)
+                            }
+                        },
+                        testTag = "active_notification_permission_button"
+                    )
                 }
 
                 // Error / GPS warning banner when applicable
@@ -497,8 +517,13 @@ fun HomeTrackingScreen(
                     )
                     MetricStatTile(
                         label = stringResource(R.string.metric_avg_speed),
-                        value = Formatters.formatSpeedKmh(trackingState.averageSpeedMovingKmh),
-                        unit = unitKmh,
+                        value = Formatters.formatSpeedKmh(
+                            trackingState.averageSpeedMovingKmh.takeIf {
+                                trackingState.totalDistanceMeters > 0.0 && trackingState.movingTimeMs > 1_000L
+                            },
+                            unavailable
+                        ),
+                        unit = if (trackingState.totalDistanceMeters > 0.0 && trackingState.movingTimeMs > 1_000L) unitKmh else null,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -509,8 +534,8 @@ fun HomeTrackingScreen(
                 ) {
                     MetricStatTile(
                         label = stringResource(R.string.metric_max_speed),
-                        value = Formatters.formatSpeedKmh(trackingState.maxSpeedKmh),
-                        unit = unitKmh,
+                        value = Formatters.formatSpeedKmh(trackingState.maxSpeedKmh.takeIf { it > 0.0 }, unavailable),
+                        unit = if (trackingState.maxSpeedKmh > 0.0) unitKmh else null,
                         modifier = Modifier.weight(1f)
                     )
                     MetricStatTile(
@@ -716,4 +741,41 @@ private fun PermissionBannerCard(
             }
         }
     }
+}
+
+private fun openNotificationSettings(context: android.content.Context) {
+    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    } else {
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", context.packageName, null)
+        }
+    }
+    runCatching { context.startActivity(intent) }
+}
+
+private fun areTrackingNotificationsEnabled(context: android.content.Context): Boolean {
+    val runtimePermissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    if (!runtimePermissionGranted || !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+        return false
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val channel = context.getSystemService(NotificationManager::class.java)
+            ?.getNotificationChannel(TrackingNotificationManager.TRACKING_CHANNEL_ID)
+        if (channel?.importance == NotificationManager.IMPORTANCE_NONE) return false
+    }
+    return true
+}
+
+private fun isDeviceLocationEnabled(context: android.content.Context): Boolean {
+    val manager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as? LocationManager
+        ?: return false
+    return runCatching {
+        manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+    }.getOrDefault(false)
 }

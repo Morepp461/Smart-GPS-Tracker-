@@ -16,6 +16,8 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import com.example.R
 import com.example.database.JourneyDetails
+import com.example.database.recordedRouteSamples
+import com.example.database.hasRouteGapBefore
 import com.example.database.JourneyEntity
 import com.example.database.LocationSampleEntity
 import com.example.model.AppLanguage
@@ -35,7 +37,7 @@ class ExportManager(private val context: Context) {
 
     fun buildGpxString(details: JourneyDetails): String {
         val journey = details.journey
-        val validSamples = details.samples.filter { it.isValid }
+        val validSamples = details.recordedRouteSamples()
         val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }
@@ -52,14 +54,21 @@ class ExportManager(private val context: Context) {
             appendLine("  <trk>")
             appendLine("    <name>${escapeXml(journey.name)}</name>")
             appendLine("    <type>${escapeXml(journey.customModeName ?: journey.transportMode.name)}</type>")
-            appendLine("    <trkseg>")
-            for (s in validSamples) {
-                appendLine("""      <trkpt lat="${s.latitude}" lon="${s.longitude}">""")
-                s.altitudeMeters?.let { appendLine("        <ele>$it</ele>") }
-                appendLine("        <time>${isoFormat.format(Date(s.timestampMs))}</time>")
+            var previous: LocationSampleEntity? = null
+            var segmentOpen = false
+            for (sample in validSamples) {
+                if (!segmentOpen || details.hasRouteGapBefore(sample, previous)) {
+                    if (segmentOpen) appendLine("    </trkseg>")
+                    appendLine("    <trkseg>")
+                    segmentOpen = true
+                }
+                appendLine("""      <trkpt lat="${sample.latitude}" lon="${sample.longitude}">""")
+                sample.altitudeMeters?.let { appendLine("        <ele>$it</ele>") }
+                appendLine("        <time>${isoFormat.format(Date(sample.timestampMs))}</time>")
                 appendLine("      </trkpt>")
+                previous = sample
             }
-            appendLine("    </trkseg>")
+            if (segmentOpen) appendLine("    </trkseg>")
             appendLine("  </trk>")
             appendLine("</gpx>")
         }
@@ -84,16 +93,20 @@ class ExportManager(private val context: Context) {
             appendLine("stopped_time_ms,${j.stoppedTimeMs},ms")
             appendLine("manual_paused_time_ms,${j.manualPausedTimeMs},ms")
             appendLine("auto_paused_time_ms,${j.autoPausedTimeMs},ms")
-            appendLine("avg_speed_moving_kmh,${String.format(Locale.US, "%.2f", j.averageSpeedMovingKmh)},km/h")
-            appendLine("avg_speed_total_kmh,${String.format(Locale.US, "%.2f", j.averageSpeedTotalKmh)},km/h")
-            appendLine("max_speed_kmh,${String.format(Locale.US, "%.2f", j.maxSpeedKmh)},km/h")
+            appendLine("avg_speed_moving_kmh,${if (j.totalDistanceMeters > 0.0 && j.movingTimeMs > 1_000L) String.format(Locale.US, "%.2f", j.averageSpeedMovingKmh) else "Unavailable"},km/h")
+            appendLine("avg_speed_total_kmh,${if (j.totalDistanceMeters > 0.0 && j.totalDurationMs > 1_000L) String.format(Locale.US, "%.2f", j.averageSpeedTotalKmh) else "Unavailable"},km/h")
+            appendLine("max_speed_kmh,${j.maxSpeedKmh.takeIf { it > 0.0 }?.let { String.format(Locale.US, "%.2f", it) } ?: "Unavailable"},km/h")
             appendLine("elevation_gain_m,${j.elevationGainMeters?.let { String.format(Locale.US, "%.1f", it) } ?: "Unavailable"},m")
             appendLine("estimated_calories_kcal,${String.format(Locale.US, "%.1f", j.estimatedCaloriesKcal)},kcal_estimate")
             appendLine()
             appendLine("# LOCATION SAMPLES")
-            appendLine("sample_index,timestamp_iso,latitude,longitude,horizontal_accuracy_m,altitude_m,vertical_accuracy_m,speed_kmh,bearing_deg,is_valid,rejection_reason")
+            appendLine("sample_index,timestamp_iso,latitude,longitude,horizontal_accuracy_m,altitude_m,vertical_accuracy_m,speed_kmh,bearing_deg,segment_type,is_valid,rejection_reason")
             details.samples.forEachIndexed { idx, s ->
                 val speedKmh = s.speedMps?.let { String.format(Locale.US, "%.2f", it * 3.6) } ?: ""
+                val segmentType = details.segments.lastOrNull { segment ->
+                    s.timestampMs >= segment.startTimestampMs &&
+                        (segment.endTimestampMs == null || s.timestampMs < segment.endTimestampMs)
+                }?.segmentType ?: "UNKNOWN"
                 appendLine(
                     listOf(
                         (idx + 1).toString(),
@@ -105,6 +118,7 @@ class ExportManager(private val context: Context) {
                         s.verticalAccuracyMeters?.toString() ?: "",
                         speedKmh,
                         s.bearingDeg?.toString() ?: "",
+                        escapeCsv(segmentType),
                         s.isValid.toString(),
                         escapeCsv(s.rejectionReason ?: "")
                     ).joinToString(",")
@@ -117,49 +131,70 @@ class ExportManager(private val context: Context) {
         val resCtx = LocaleHelper.localizedContext(context, language)
         val locale = LocaleHelper.resolveLocale(language)
         val j = details.journey
-        val validSamples = details.samples.filter { it.isValid }
 
         val pdf = PdfDocument()
+        var pageNumber = 0
+        var page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, ++pageNumber).create())
+        var canvas = page.canvas
+        var y = 122f
+
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#14171D") }
+        val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#E53935") }
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 20f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#D1D5DB")
+            textSize = 11f
+        }
+        val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#E53935")
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#4B5563")
+            textSize = 10.5f
+        }
+        val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#111827")
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+
+        fun drawPageHeader(target: Canvas) {
+            target.drawColor(Color.WHITE)
+            target.drawRect(0f, 0f, 595f, 92f, headerPaint)
+            target.drawRect(0f, 88f, 595f, 92f, accentPaint)
+            target.drawText(resCtx.getString(R.string.app_name), 32f, 38f, titlePaint)
+            val safeName = if (j.name.length > 48) j.name.take(47) + "…" else j.name
+            target.drawText("$safeName  •  ${resCtx.getString(R.string.developer_credit)}", 32f, 64f, subtitlePaint)
+            target.drawText(
+                "${resCtx.getString(R.string.metric_start_time)}: ${Formatters.formatDateTime(j.startTimestampMs, locale)}",
+                32f,
+                820f,
+                labelPaint
+            )
+            target.drawText(" ${pageNumber}", 550f, 820f, labelPaint)
+        }
+
+        fun startNextPage() {
+            pdf.finishPage(page)
+            pageNumber += 1
+            page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
+            canvas = page.canvas
+            drawPageHeader(canvas)
+            y = 122f
+        }
+
+        fun ensureSpace(requiredHeight: Float) {
+            if (y + requiredHeight > 800f) startNextPage()
+        }
+
         try {
-            val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
-            val page = pdf.startPage(pageInfo)
-            val canvas = page.canvas
-
-            // Background
-            canvas.drawColor(Color.WHITE)
-
-            // Header Banner
-            val headerPaint = Paint().apply { color = Color.parseColor("#14171D") }
-            canvas.drawRect(0f, 0f, 595f, 92f, headerPaint)
-            val accentPaint = Paint().apply { color = Color.parseColor("#E53935") }
-            canvas.drawRect(0f, 88f, 595f, 92f, accentPaint)
-
-            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = 20f
-                typeface = Typeface.DEFAULT_BOLD
-            }
-            val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#D1D5DB")
-                textSize = 11f
-            }
-            canvas.drawText(resCtx.getString(R.string.app_name), 32f, 38f, titlePaint)
-            canvas.drawText("${j.name}  •  ${resCtx.getString(R.string.developer_credit)}", 32f, 64f, subtitlePaint)
-
-            val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#E53935")
-                textSize = 13f
-                typeface = Typeface.DEFAULT_BOLD
-            }
-            val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#4B5563")
-                textSize = 10.5f
-            }
-            val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#111827")
-                textSize = 12f
-                typeface = Typeface.DEFAULT_BOLD
-            }
+            drawPageHeader(canvas)
 
             val modeLabel = if (j.transportMode == TransportMode.OTHER && !j.customModeName.isNullOrBlank()) {
                 j.customModeName
@@ -177,44 +212,74 @@ class ExportManager(private val context: Context) {
                 resCtx.getString(R.string.metric_moving_time) to Formatters.formatDurationHms(j.movingTimeMs),
                 resCtx.getString(R.string.metric_stopped_time) to Formatters.formatDurationHms(j.stoppedTimeMs),
                 resCtx.getString(R.string.metric_paused_time) to Formatters.formatDurationHms(j.manualPausedTimeMs),
-                resCtx.getString(R.string.metric_avg_speed_moving) to "${Formatters.formatSpeedKmh(j.averageSpeedMovingKmh)} ${resCtx.getString(R.string.unit_kmh)}",
-                resCtx.getString(R.string.metric_avg_speed_total) to "${Formatters.formatSpeedKmh(j.averageSpeedTotalKmh)} ${resCtx.getString(R.string.unit_kmh)}",
-                resCtx.getString(R.string.metric_max_speed) to "${Formatters.formatSpeedKmh(j.maxSpeedKmh)} ${resCtx.getString(R.string.unit_kmh)}",
+                resCtx.getString(R.string.metric_avg_speed_moving) to "${Formatters.formatSpeedKmh(j.averageSpeedMovingKmh.takeIf { j.totalDistanceMeters > 0.0 && j.movingTimeMs > 1_000L }, unavailable)}${if (j.totalDistanceMeters > 0.0 && j.movingTimeMs > 1_000L) " ${resCtx.getString(R.string.unit_kmh)}" else ""}",
+                resCtx.getString(R.string.metric_avg_speed_total) to "${Formatters.formatSpeedKmh(j.averageSpeedTotalKmh.takeIf { j.totalDistanceMeters > 0.0 && j.totalDurationMs > 1_000L }, unavailable)}${if (j.totalDistanceMeters > 0.0 && j.totalDurationMs > 1_000L) " ${resCtx.getString(R.string.unit_kmh)}" else ""}",
+                resCtx.getString(R.string.metric_max_speed) to "${Formatters.formatSpeedKmh(j.maxSpeedKmh.takeIf { it > 0.0 }, unavailable)}${if (j.maxSpeedKmh > 0.0) " ${resCtx.getString(R.string.unit_kmh)}" else ""}",
                 resCtx.getString(R.string.metric_elevation_gain) to Formatters.formatElevationMeters(j.elevationGainMeters, unavailable),
                 resCtx.getString(R.string.metric_calories) to "${String.format(Locale.US, "%.0f", j.estimatedCaloriesKcal)} ${resCtx.getString(R.string.unit_kcal)}",
                 resCtx.getString(R.string.metric_start_location) to Formatters.formatCoordinates(j.startLatitude, j.startLongitude, unavailable),
                 resCtx.getString(R.string.metric_end_location) to Formatters.formatCoordinates(j.endLatitude, j.endLongitude, unavailable)
             )
 
-            var y = 122f
             canvas.drawText(resCtx.getString(R.string.journey_details).uppercase(locale), 32f, y, sectionPaint)
             y += 22f
-
             rows.chunked(2).forEach { pair ->
-                pair.forEachIndexed { idx, (label, valText) ->
+                ensureSpace(38f)
+                pair.forEachIndexed { idx, (label, value) ->
                     val x = if (idx == 0) 32f else 310f
                     canvas.drawText(label, x, y, labelPaint)
-                    canvas.drawText(valText, x, y + 15f, valuePaint)
+                    canvas.drawText(value, x, y + 15f, valuePaint)
                 }
                 y += 38f
             }
 
-            // Route Box
+            ensureSpace(220f)
             y += 6f
             canvas.drawText(resCtx.getString(R.string.route_map).uppercase(locale), 32f, y, sectionPaint)
             y += 12f
             val mapRect = RectF(32f, y, 563f, y + 185f)
-            drawRouteOnAndroidCanvas(canvas, mapRect, validSamples, isDark = false)
+            drawRouteOnAndroidCanvas(canvas, mapRect, details, isDark = false)
             y += 206f
 
-            // Notes
             if (j.notes.isNotBlank()) {
+                ensureSpace(40f)
                 canvas.drawText(resCtx.getString(R.string.notes_label).uppercase(locale), 32f, y, sectionPaint)
                 y += 18f
-                val lines = j.notes.chunked(84).take(4)
-                lines.forEach { line ->
-                    canvas.drawText(line, 32f, y, valuePaint)
-                    y += 16f
+
+                val notePaint = android.text.TextPaint(valuePaint)
+                val layout = android.text.StaticLayout.Builder
+                    .obtain(j.notes, 0, j.notes.length, notePaint, 531)
+                    .setAlignment(android.text.Layout.Alignment.ALIGN_NORMAL)
+                    .setIncludePad(false)
+                    .build()
+
+                var line = 0
+                while (line < layout.lineCount) {
+                    if (y + 18f > 800f) {
+                        startNextPage()
+                        canvas.drawText(resCtx.getString(R.string.notes_label).uppercase(locale), 32f, y, sectionPaint)
+                        y += 18f
+                    }
+                    val availableHeight = (800f - y).coerceAtLeast(18f)
+                    val firstLineTop = layout.getLineTop(line)
+                    var lastLine = line
+                    while (
+                        lastLine + 1 < layout.lineCount &&
+                        layout.getLineBottom(lastLine + 1) - firstLineTop <= availableHeight
+                    ) {
+                        lastLine += 1
+                    }
+                    val chunkBottom = layout.getLineBottom(lastLine)
+                    val chunkHeight = (chunkBottom - firstLineTop).toFloat()
+
+                    canvas.save()
+                    canvas.clipRect(32f, y, 563f, 800f)
+                    canvas.translate(32f, y - firstLineTop.toFloat())
+                    layout.draw(canvas)
+                    canvas.restore()
+
+                    y += chunkHeight + 6f
+                    line = lastLine + 1
                 }
             }
 
@@ -229,7 +294,7 @@ class ExportManager(private val context: Context) {
         val resCtx = LocaleHelper.localizedContext(context, language)
         val locale = LocaleHelper.resolveLocale(language)
         val j = details.journey
-        val validSamples = details.samples.filter { it.isValid }
+        val unavailable = resCtx.getString(R.string.unavailable)
 
         val width = 1080
         val height = 1350
@@ -279,7 +344,7 @@ class ExportManager(private val context: Context) {
 
         // Route Preview Card
         val routeRect = RectF(64f, 240f, width - 64f, 700f)
-        drawRouteOnAndroidCanvas(canvas, routeRect, validSamples, isDark = true)
+        drawRouteOnAndroidCanvas(canvas, routeRect, details, isDark = true)
 
         // Glass Stats Grid
         val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -305,8 +370,8 @@ class ExportManager(private val context: Context) {
             resCtx.getString(R.string.metric_distance) to Formatters.formatDistanceKm(j.totalDistanceMeters),
             resCtx.getString(R.string.metric_total_duration) to Formatters.formatDurationHms(j.totalDurationMs),
             resCtx.getString(R.string.metric_moving_time) to Formatters.formatDurationHms(j.movingTimeMs),
-            resCtx.getString(R.string.metric_avg_speed_moving) to "${Formatters.formatSpeedKmh(j.averageSpeedMovingKmh)} ${resCtx.getString(R.string.unit_kmh)}",
-            resCtx.getString(R.string.metric_max_speed) to "${Formatters.formatSpeedKmh(j.maxSpeedKmh)} ${resCtx.getString(R.string.unit_kmh)}",
+            resCtx.getString(R.string.metric_avg_speed_moving) to "${Formatters.formatSpeedKmh(j.averageSpeedMovingKmh.takeIf { j.totalDistanceMeters > 0.0 && j.movingTimeMs > 1_000L }, unavailable)}${if (j.totalDistanceMeters > 0.0 && j.movingTimeMs > 1_000L) " ${resCtx.getString(R.string.unit_kmh)}" else ""}",
+            resCtx.getString(R.string.metric_max_speed) to "${Formatters.formatSpeedKmh(j.maxSpeedKmh.takeIf { it > 0.0 }, unavailable)}${if (j.maxSpeedKmh > 0.0) " ${resCtx.getString(R.string.unit_kmh)}" else ""}",
             resCtx.getString(R.string.metric_calories) to "${String.format(Locale.US, "%.0f", j.estimatedCaloriesKcal)} ${resCtx.getString(R.string.unit_kcal)}"
         )
 
@@ -356,8 +421,9 @@ class ExportManager(private val context: Context) {
             appendLine("${resCtx.getString(R.string.metric_distance)}: ${Formatters.formatDistanceKm(journey.totalDistanceMeters)}")
             appendLine("${resCtx.getString(R.string.metric_total_duration)}: ${Formatters.formatDurationHms(journey.totalDurationMs)}")
             appendLine("${resCtx.getString(R.string.metric_moving_time)}: ${Formatters.formatDurationHms(journey.movingTimeMs)}")
-            appendLine("${resCtx.getString(R.string.metric_avg_speed_moving)}: ${Formatters.formatSpeedKmh(journey.averageSpeedMovingKmh)} ${resCtx.getString(R.string.unit_kmh)}")
-            appendLine("${resCtx.getString(R.string.metric_max_speed)}: ${Formatters.formatSpeedKmh(journey.maxSpeedKmh)} ${resCtx.getString(R.string.unit_kmh)}")
+            val hasMovingAverage = journey.totalDistanceMeters > 0.0 && journey.movingTimeMs > 1_000L
+            appendLine("${resCtx.getString(R.string.metric_avg_speed_moving)}: ${Formatters.formatSpeedKmh(journey.averageSpeedMovingKmh.takeIf { hasMovingAverage }, resCtx.getString(R.string.unavailable))}${if (hasMovingAverage) " ${resCtx.getString(R.string.unit_kmh)}" else ""}")
+            appendLine("${resCtx.getString(R.string.metric_max_speed)}: ${Formatters.formatSpeedKmh(journey.maxSpeedKmh.takeIf { it > 0.0 }, resCtx.getString(R.string.unavailable))}${if (journey.maxSpeedKmh > 0.0) " ${resCtx.getString(R.string.unit_kmh)}" else ""}")
             append("${resCtx.getString(R.string.metric_start_time)}: ${Formatters.formatDateTime(journey.startTimestampMs, locale)}")
         }
     }
@@ -386,9 +452,10 @@ class ExportManager(private val context: Context) {
     private fun drawRouteOnAndroidCanvas(
         canvas: Canvas,
         rect: RectF,
-        samples: List<LocationSampleEntity>,
+        details: JourneyDetails,
         isDark: Boolean
     ) {
+        val samples = details.recordedRouteSamples()
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (isDark) Color.parseColor("#161A22") else Color.parseColor("#F3F4F6")
         }
@@ -421,9 +488,11 @@ class ExportManager(private val context: Context) {
 
         if (pts.size >= 2) {
             val path = Path().apply {
-                moveTo(pts.first().first, pts.first().second)
-                for (i in 1 until pts.size) {
-                    lineTo(pts[i].first, pts[i].second)
+                pts.forEachIndexed { index, point ->
+                    val previous = samples.getOrNull(index - 1)
+                    val gapBefore = details.hasRouteGapBefore(samples[index], previous)
+                    if (index == 0 || gapBefore) moveTo(point.first, point.second)
+                    else lineTo(point.first, point.second)
                 }
             }
             val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

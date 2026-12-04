@@ -124,24 +124,69 @@ fun StatisticsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     MetricStatTile(
-                        label = stringResource(R.string.metric_avg_speed_moving),
-                        value = Formatters.formatSpeedKmh(stats.averageSpeedMovingKmh),
-                        unit = unitKmh,
+                        label = stringResource(R.string.metric_stopped_time),
+                        value = Formatters.formatDurationHms(stats.totalStoppedTimeMs),
                         modifier = Modifier.weight(1f)
                     )
                     MetricStatTile(
-                        label = stringResource(R.string.metric_max_speed),
-                        value = Formatters.formatSpeedKmh(stats.fastestMaxSpeedKmh),
-                        unit = unitKmh,
+                        label = stringResource(R.string.metric_paused_time),
+                        value = Formatters.formatDurationHms(stats.totalManualPausedTimeMs),
                         modifier = Modifier.weight(1f)
                     )
                 }
 
-                MetricStatTile(
-                    label = stringResource(R.string.metric_calories),
-                    value = String.format(Locale.US, "%.0f", stats.totalCaloriesKcal),
-                    unit = stringResource(R.string.unit_kcal),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    MetricStatTile(
+                        label = stringResource(R.string.metric_avg_speed_moving),
+                        value = Formatters.formatSpeedKmh(
+                            stats.averageSpeedMovingKmh.takeIf {
+                                stats.totalDistanceMeters > 0.0 && stats.totalMovingTimeMs > 1_000L
+                            },
+                            stringResource(R.string.unavailable)
+                        ),
+                        unit = if (stats.totalDistanceMeters > 0.0 && stats.totalMovingTimeMs > 1_000L) unitKmh else null,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MetricStatTile(
+                        label = stringResource(R.string.metric_avg_speed_total),
+                        value = Formatters.formatSpeedKmh(
+                            stats.averageSpeedTotalKmh.takeIf {
+                                stats.totalDistanceMeters > 0.0 && stats.totalDurationMs > 1_000L
+                            },
+                            stringResource(R.string.unavailable)
+                        ),
+                        unit = if (stats.totalDistanceMeters > 0.0 && stats.totalDurationMs > 1_000L) unitKmh else null,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    MetricStatTile(
+                        label = stringResource(R.string.metric_max_speed),
+                        value = Formatters.formatSpeedKmh(
+                            stats.fastestMaxSpeedKmh.takeIf { it > 0.0 },
+                            stringResource(R.string.unavailable)
+                        ),
+                        unit = if (stats.fastestMaxSpeedKmh > 0.0) unitKmh else null,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MetricStatTile(
+                        label = stringResource(R.string.metric_calories),
+                        value = String.format(Locale.US, "%.0f", stats.totalCaloriesKcal),
+                        unit = stringResource(R.string.unit_kcal),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.time_categories_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     text = stringResource(R.string.calories_disclaimer),
@@ -150,7 +195,9 @@ fun StatisticsScreen(
                 )
 
                 val recentChronological = remember(journeys) {
-                    journeys.take(15).reversed()
+                    journeys.take(15).reversed().filter {
+                        it.totalDistanceMeters > 0.0 && it.movingTimeMs > 1_000L
+                    }
                 }
                 LineMetricChart(
                     title = stringResource(R.string.speed_graph),

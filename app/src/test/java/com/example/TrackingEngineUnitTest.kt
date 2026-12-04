@@ -2,6 +2,7 @@ package com.example
 
 import com.example.distance.DistanceCalculator
 import com.example.location.LocationValidator
+import com.example.location.LocationSamplingPolicy
 import com.example.location.RawGpsFix
 import com.example.model.GpsProfile
 import com.example.model.JourneyStatus
@@ -38,6 +39,80 @@ class TrackingEngineUnitTest {
     }
 
     @Test
+    fun `location validator treats long GPS outage as a gap and does not infer distance`() {
+        val validator = LocationValidator()
+        val first = RawGpsFix(-6.200000, 106.816600, 10_000L, 8f)
+        assertTrue(validator.validate(first, TransportMode.CAR, GpsProfile.BALANCED).isValid)
+
+        val afterGap = RawGpsFix(-6.205000, 106.816600, 70_001L, 8f)
+        val gapResult = validator.validate(afterGap, TransportMode.CAR, GpsProfile.BALANCED)
+
+        assertTrue(gapResult.isValid)
+        assertEquals(0.0, gapResult.distanceAddedMeters, 0.001)
+
+        val next = RawGpsFix(-6.205100, 106.816600, 75_001L, 8f)
+        val resumed = validator.validate(next, TransportMode.CAR, GpsProfile.BALANCED)
+        assertTrue(resumed.isValid)
+        assertTrue(resumed.distanceAddedMeters > 0.0)
+    }
+
+    @Test
+    fun `location validator reset reanchors after a paused interval without adding paused distance`() {
+        val validator = LocationValidator()
+        val beforePause = RawGpsFix(-6.200000, 106.816600, 10_000L, 8f)
+        assertTrue(validator.validate(beforePause, TransportMode.WALKING, GpsProfile.BALANCED).isValid)
+
+        validator.reset()
+        val afterResume = RawGpsFix(-6.210000, 106.816600, 3_600_000L, 8f)
+        val resumed = validator.validate(afterResume, TransportMode.WALKING, GpsProfile.BALANCED)
+
+        assertTrue(resumed.isValid)
+        assertEquals(0.0, resumed.distanceAddedMeters, 0.001)
+    }
+
+    @Test
+    fun `location validator reanchors after auto pause without adding paused distance`() {
+        val validator = LocationValidator()
+        val beforePause = RawGpsFix(
+            latitude = -6.200000,
+            longitude = 106.816600,
+            timestampMs = 10_000L,
+            horizontalAccuracyMeters = 5f,
+            speedMps = 2f
+        )
+        assertTrue(validator.validate(beforePause, TransportMode.WALKING, GpsProfile.BALANCED).isValid)
+
+        val movingBeforePause = beforePause.copy(
+            latitude = -6.199900,
+            timestampMs = 20_000L
+        )
+        val beforePauseResult = validator.validate(
+            movingBeforePause,
+            TransportMode.WALKING,
+            GpsProfile.BALANCED
+        )
+        assertTrue(beforePauseResult.distanceAddedMeters > 0.0)
+
+        // Auto Pause closes the active interval. The first resumed fix is a new anchor.
+        validator.reset()
+        val resumeFix = beforePause.copy(
+            latitude = -6.190000,
+            timestampMs = 300_000L
+        )
+        val resumeResult = validator.validate(resumeFix, TransportMode.WALKING, GpsProfile.BALANCED)
+        assertTrue(resumeResult.isValid)
+        assertEquals(0.0, resumeResult.distanceAddedMeters, 0.001)
+
+        val afterResume = resumeFix.copy(
+            latitude = -6.189900,
+            timestampMs = 305_000L
+        )
+        val afterResumeResult = validator.validate(afterResume, TransportMode.WALKING, GpsProfile.BALANCED)
+        assertTrue(afterResumeResult.isValid)
+        assertTrue(afterResumeResult.distanceAddedMeters > 0.0)
+    }
+
+    @Test
     fun `location validator uses mode-aware speed limits for walking vs train`() {
         val walkValidator = LocationValidator()
         val t0 = RawGpsFix(-6.200000, 106.816600, 10_000L, 8f)
@@ -71,6 +146,86 @@ class TrackingEngineUnitTest {
     }
 
     @Test
+    fun `location validator filters drift beyond accuracy radius when GNSS speed remains stationary`() {
+        val validator = LocationValidator()
+        val first = RawGpsFix(
+            latitude = -6.200000,
+            longitude = 106.816600,
+            timestampMs = 10_000L,
+            horizontalAccuracyMeters = 8f,
+            speedMps = 0.1f
+        )
+        assertTrue(validator.validate(first, TransportMode.WALKING, GpsProfile.BALANCED).isValid)
+
+        // About 5.5m of coordinate drift over 20s exceeds the accuracy-derived
+        // displacement floor, but the low GNSS speed and low implied speed
+        // indicate the device is still stationary.
+        val drift = first.copy(
+            latitude = -6.200050,
+            timestampMs = 30_000L
+        )
+        val result = validator.validate(drift, TransportMode.WALKING, GpsProfile.BALANCED)
+        assertFalse(result.isValid)
+        assertEquals(ValidationRejectionReason.STATIONARY_NOISE_DRIFT, result.rejectionReason)
+        assertEquals(0.0, result.distanceAddedMeters, 0.001)
+    }
+
+    @Test
+    fun `location validator filters low speed drift when GNSS speed is unavailable`() {
+        val validator = LocationValidator()
+        val first = RawGpsFix(
+            latitude = -6.200000,
+            longitude = 106.816600,
+            timestampMs = 10_000L,
+            horizontalAccuracyMeters = 8f
+        )
+        assertTrue(validator.validate(first, TransportMode.WALKING, GpsProfile.BALANCED).isValid)
+
+        val drift = first.copy(
+            latitude = -6.200050,
+            timestampMs = 30_000L
+        )
+        val result = validator.validate(drift, TransportMode.WALKING, GpsProfile.BALANCED)
+        assertFalse(result.isValid)
+        assertEquals(ValidationRejectionReason.STATIONARY_NOISE_DRIFT, result.rejectionReason)
+        assertEquals(0.0, result.distanceAddedMeters, 0.001)
+    }
+
+    @Test
+    fun `auto pause tick requires three recent stationary samples`() {
+        val controller = AutoPauseController(
+            stationaryDelayMs = 20_000L,
+            requiredStationarySamples = 3,
+            requiredMovingSamplesForResume = 2
+        )
+
+        controller.onSampleEvaluated(JourneyStatus.TRACKING, false, 1_000L, true, true)
+        controller.onSampleEvaluated(JourneyStatus.TRACKING, false, 10_000L, true, true)
+        assertEquals(
+            AutoPauseAction.NONE,
+            controller.onTick(JourneyStatus.TRACKING, 22_000L, true)
+        )
+
+        assertEquals(
+            AutoPauseAction.NONE,
+            controller.onSampleEvaluated(JourneyStatus.TRACKING, false, 18_000L, true, true)
+        )
+        assertEquals(
+            AutoPauseAction.TRIGGER_AUTO_PAUSE,
+            controller.onTick(JourneyStatus.TRACKING, 22_000L, true)
+        )
+
+        controller.reset()
+        controller.onSampleEvaluated(JourneyStatus.TRACKING, false, 1_000L, true, true)
+        controller.onSampleEvaluated(JourneyStatus.TRACKING, false, 10_000L, true, true)
+        controller.onSampleEvaluated(JourneyStatus.TRACKING, false, 18_000L, true, true)
+        assertEquals(
+            AutoPauseAction.NONE,
+            controller.onTick(JourneyStatus.TRACKING, 45_000L, true)
+        )
+    }
+
+    @Test
     fun `journey timer separates total moving stopped and manual paused durations`() {
         var fakeClockMs = 1_000L
         val timer = JourneyTimer { fakeClockMs }
@@ -95,6 +250,40 @@ class TrackingEngineUnitTest {
         assertEquals(15_000L, snap.stoppedTimeMs)
         assertEquals(20_000L, snap.manualPausedTimeMs)
         assertEquals(75_000L, snap.totalDurationMs)
+    }
+
+    @Test
+    fun `auto paused duration is included in total and stopped time without double counting`() {
+        var fakeClockMs = 5_000L
+        val timer = JourneyTimer { fakeClockMs }
+
+        timer.startNew()
+        timer.setMoving(true)
+        fakeClockMs += 12_000L
+        timer.pauseAuto()
+        fakeClockMs += 18_000L
+        timer.resume()
+        timer.setMoving(true)
+        fakeClockMs += 10_000L
+
+        val snapshot = timer.stop()
+        assertEquals(22_000L, snapshot.movingTimeMs)
+        assertEquals(18_000L, snapshot.autoPausedTimeMs)
+        assertEquals(18_000L, snapshot.stoppedTimeMs)
+        assertEquals(40_000L, snapshot.totalDurationMs)
+    }
+
+    @Test
+    fun `adaptive sampling reduces stationary GPS request rate for both profiles`() {
+        val balancedMoving = LocationSamplingPolicy.config(GpsProfile.BALANCED, isMoving = true)
+        val balancedStationary = LocationSamplingPolicy.config(GpsProfile.BALANCED, isMoving = false)
+        val highMoving = LocationSamplingPolicy.config(GpsProfile.HIGH_ACCURACY, isMoving = true)
+        val highStationary = LocationSamplingPolicy.config(GpsProfile.HIGH_ACCURACY, isMoving = false)
+
+        assertTrue(balancedStationary.intervalMs > balancedMoving.intervalMs)
+        assertTrue(highStationary.intervalMs > highMoving.intervalMs)
+        assertTrue(balancedStationary.maxUpdateDelayMs > balancedMoving.maxUpdateDelayMs)
+        assertTrue(highStationary.maxUpdateDelayMs > highMoving.maxUpdateDelayMs)
     }
 
     @Test

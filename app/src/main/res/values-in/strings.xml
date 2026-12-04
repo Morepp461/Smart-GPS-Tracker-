@@ -30,21 +30,18 @@
     <string name="gps_weak">GPS Lemah</string>
     <string name="gps_unavailable">GPS Tidak Tersedia</string>
     <string name="gps_disabled_error">Layanan lokasi (GPS) mati. Aktifkan GPS di pengaturan sistem untuk merekam jarak dan kecepatan akurat.</string>
+    <string name="tracking_start_failed">Pelacakan tidak dapat dimulai. Periksa izin lokasi dan notifikasi, lalu coba lagi.</string>
     <string name="gps_permission_needed">Izin lokasi diperlukan untuk merekam rute GPS dan kecepatan perjalanan.</string>
     <string name="gps_weak_hint">Sinyal GPS lemah. Usahakan berada di area terbuka untuk akurasi terbaik.</string>
     <string name="open_location_settings">Buka Pengaturan Lokasi</string>
 
     <!-- Permissions -->
     <string name="permission_location_title">Akses Lokasi Diperlukan</string>
-    <string name="permission_location_rationale">Smart GPS Tracker membutuhkan akses lokasi presisi untuk merekam rute, menghitung jarak, dan mengukur kecepatan. Seluruh data tetap tersimpan di perangkat Anda.</string>
-    <string name="permission_background_title">Akses Lokasi Latar Belakang</string>
-    <string name="permission_background_rationale">Izinkan akses lokasi "Sepanjang waktu" agar tracking tetap berjalan stabil saat layar mati atau saat Anda membuka aplikasi lain.</string>
+    <string name="permission_location_rationale">Smart GPS Tracker membutuhkan akses lokasi presisi untuk merekam rute, menghitung jarak, dan mengukur kecepatan. Data perjalanan tersimpan di perangkat; peta online dapat mengirim permintaan tile ke OpenStreetMap yang mengungkap area peta yang sedang dilihat.</string>
     <string name="permission_notification_title">Notifikasi Tracking</string>
     <string name="permission_notification_rationale">Izin notifikasi memungkinkan aplikasi menampilkan stopwatch, jarak, serta tombol Jeda/Hentikan saat tracking berjalan di background.</string>
     <string name="grant_permission">Berikan Izin</string>
-    <string name="allow_background">Izinkan Latar Belakang</string>
     <string name="not_now">Nanti Saja</string>
-    <string name="open_app_settings">Pengaturan Aplikasi</string>
 
     <!-- Home & Active Tracking -->
     <string name="ready_to_track">Siap Merekam</string>
@@ -67,11 +64,12 @@
     <string name="confirm_stop_message">Apakah Anda ingin mengakhiri dan menyimpan perjalanan ini ke riwayat lokal?</string>
     <string name="confirm_finish">Akhiri &amp; Simpan</string>
     <string name="cancel">Batal</string>
-    <string name="discard">Buang</string>
 
     <!-- Interrupted Session Recovery -->
     <string name="recovery_title">Sesi Perjalanan Terputus</string>
     <string name="recovery_message">Ditemukan perjalanan aktif yang terhenti (misalnya akibat restart perangkat atau pembatasan sistem). Pilih tindakan:</string>
+    <string name="recovery_requires_location">Untuk memulihkan perjalanan, izinkan akses lokasi presisi dan aktifkan GPS.</string>
+    <string name="open_settings">Buka Pengaturan</string>
     <string name="recovery_recover">Pulihkan &amp; Lanjutkan</string>
     <string name="recovery_finish">Selesaikan &amp; Simpan</string>
     <string name="recovery_discard">Buang Sesi</string>
@@ -80,17 +78,16 @@
     <string name="metric_total_duration">Total Durasi</string>
     <string name="metric_moving_time">Waktu Bergerak</string>
     <string name="metric_stopped_time">Waktu Berhenti</string>
-    <string name="metric_paused_time">Waktu Jeda</string>
+    <string name="metric_paused_time">Waktu Jeda Manual</string>
     <string name="metric_distance">Total Jarak</string>
     <string name="metric_current_speed">Kecepatan Saat Ini</string>
     <string name="metric_avg_speed">Kecepatan Rata-rata</string>
     <string name="metric_avg_speed_moving">Rata-rata (Bergerak)</string>
     <string name="metric_avg_speed_total">Rata-rata (Total)</string>
     <string name="metric_max_speed">Kecepatan Maksimum</string>
-    <string name="metric_elevation">Elevasi</string>
     <string name="metric_elevation_gain">Kenaikan Elevasi</string>
     <string name="metric_calories">Perkiraan Kalori</string>
-    <string name="calories_disclaimer">Hanya perkiraan aktivitas, bukan pengukuran medis.</string>
+    <string name="calories_disclaimer">Perkiraan memakai nilai aktivitas standar dan asumsi berat 70 kg. Kalori sebenarnya berbeda pada tiap orang; waktu bergerak dialokasikan ke segmen transportasi aktif berdasarkan durasi segmen. Ini bukan pengukuran medis.</string>
     <string name="metric_start_location">Koordinat Awal</string>
     <string name="metric_end_location">Koordinat Akhir</string>
     <string name="metric_start_time">Waktu Mulai</string>
@@ -102,9 +99,8 @@
     <string name="unavailable">Tidak Tersedia</string>
 
     <!-- Map -->
-    <string name="live_map">Peta Langsung</string>
     <string name="route_map">Peta Rute</string>
-    <string name="map_offline_notice">Mode offline: tile peta tidak tersedia, perekaman GPS tetap berjalan normal.</string>
+    <string name="map_offline_notice">Peta offline: perekaman GPS tetap berjalan. Ketuk untuk mencoba memuat tile peta lagi.</string>
     <string name="map_start_marker">Mulai</string>
     <string name="map_end_marker">Akhir</string>
     <string name="map_current_marker">Posisi</string>
@@ -139,7 +135,7 @@
     <string name="delete_journey_confirm">Hapus perjalanan ini secara permanen dari perangkat Anda?</string>
     <string name="delete">Hapus</string>
     <string name="segments_title">Segmen Transportasi</string>
-    <string name="samples_summary">Sampel GPS: %1$d valid / %2$d disaring</string>
+    <string name="samples_summary">Sampel GPS (valid / disaring): %1$d / %2$d</string>
 
     <!-- Statistics & Charts -->
     <string name="statistics_title">Ringkasan Statistik</string>
@@ -196,18 +192,20 @@
     <string name="tts_status_ready">Mesin suara siap.</string>
     <string name="tts_status_unavailable">Mesin TTS atau bahasa suara yang dipilih tidak tersedia di perangkat ini.</string>
 
-    <string name="section_notifications">Notifikasi</string>
-    <string name="setting_notif_enable">Pembaruan Notifikasi Tiap 1 Menit</string>
-    <string name="setting_notif_desc">Pertahankan notifikasi aktif berisi stopwatch, jarak, dan kontrol cepat.</string>
-
     <string name="section_privacy_device">Privasi &amp; Keandalan Perangkat</string>
-    <string name="privacy_notice">100% penyimpanan lokal. Tanpa akun, tanpa iklan, dan nol unggahan lokasi.</string>
+    <string name="privacy_notice">Riwayat perjalanan dan sampel GPS tetap tersimpan di perangkat dan tidak diunggah. Peta online memerlukan permintaan tile ke OpenStreetMap yang dapat mengungkap area peta yang sedang dilihat.</string>
+    <string name="segment_active">Aktif</string>
+    <string name="segment_paused_manual">Jeda manual</string>
+    <string name="segment_paused_auto">Jeda otomatis</string>
+    <string name="transport_segments">Segmen transportasi</string>
+    <string name="time_categories_note">Total Waktu mencakup seluruh durasi perjalanan. Waktu Berhenti mencakup Jeda Otomatis; Waktu Jeda Manual dihitung terpisah.</string>
     <string name="battery_optimization_title">Penghemat Baterai &amp; Batasan OEM</string>
     <string name="battery_optimization_desc">Beberapa perangkat (seperti Infinix/XOS atau penghemat baterai ketat) dapat menghentikan layanan latar belakang. Kecualikan aplikasi ini dari pembatasan baterai untuk perjalanan panjang. Tracking tidak dapat berlanjut jika HP mati, di-force stop, atau izin dicabut.</string>
     <string name="open_battery_settings">Pengaturan Baterai</string>
     <string name="delete_all_data">Hapus Semua Data Lokal</string>
     <string name="delete_all_confirm">Hapus permanen semua riwayat perjalanan, sampel GPS, dan segmen dari perangkat ini?</string>
     <string name="data_deleted">Semua data perjalanan lokal telah dihapus.</string>
+    <string name="data_delete_failed">Data perjalanan gagal dihapus. Silakan coba lagi.</string>
 
     <!-- Widgets -->
     <string name="widget_small_name">Smart GPS Mini</string>
@@ -215,4 +213,12 @@
     <string name="widget_large_name">Smart GPS Dasbor</string>
     <string name="widget_large_desc">Menampilkan stopwatch, jarak, kecepatan saat ini, rata-rata, dan akses cepat.</string>
     <string name="widget_open">Buka Aplikasi</string>
+    <string name="section_notification">Notifikasi tracking</string>
+    <string name="setting_notification_interval">Frekuensi pembaruan notifikasi</string>
+    <string name="setting_notification_interval_desc">Pilih seberapa sering notifikasi tracking diperbarui. Perubahan status tetap ditampilkan langsung.</string>
+    <string name="notification_interval_1_minute">Setiap 1 menit</string>
+    <string name="notification_interval_5_minutes">Setiap 5 menit</string>
+    <string name="notification_interval_10_minutes">Setiap 10 menit</string>
+    <string name="notification_interval_30_minutes">Setiap 30 menit</string>
+    <string name="notification_interval_1_hour">Setiap 1 jam</string>
 </resources>
