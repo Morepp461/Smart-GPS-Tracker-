@@ -1,5 +1,6 @@
 name: Android Release
 
+on:
   workflow_dispatch:
 
 permissions:
