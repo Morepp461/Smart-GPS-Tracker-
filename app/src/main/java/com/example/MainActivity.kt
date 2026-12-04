@@ -3,6 +3,7 @@ package com.example
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -310,7 +311,6 @@ fun SmartGpsTrackerRoot(
                                     onLanguageChange = mainViewModel::setLanguage,
                                     onThemeChange = mainViewModel::setThemeMode,
                                     onGpsProfileChange = mainViewModel::setGpsProfile,
-                                    onNotificationIntervalChange = mainViewModel::setNotificationInterval,
                                     onAutoPauseChange = mainViewModel::setAutoPauseEnabled,
                                     onAutoResumeChange = mainViewModel::setAutoResumeEnabled,
                                     onTtsEnabledChange = mainViewModel::setTtsEnabled,
@@ -353,7 +353,16 @@ fun SmartGpsTrackerRoot(
                                         historyViewModel.exportPdfToUri(route.journeyId, uri, preferences.language, cb)
                                     },
                                     onShareImage = {
-                                        historyViewModel.shareJourneyImage(route.journeyId, preferences.language) {}
+                                        historyViewModel.shareJourneyImage(route.journeyId, preferences.language) { error ->
+                                            Toast.makeText(
+                                                localizedContext,
+                                                localizedContext.getString(
+                                                    R.string.export_error,
+                                                    error.message ?: ""
+                                                ),
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
                                     },
                                     onShareSummaryText = {
                                         historyViewModel.shareJourneySummaryText(route.journeyId, preferences.language)

@@ -25,7 +25,6 @@ class SettingsRepository(private val context: Context) {
         val LANGUAGE = stringPreferencesKey("language")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val GPS_PROFILE = stringPreferencesKey("gps_profile")
-        val NOTIFICATION_INTERVAL = stringPreferencesKey("notification_interval")
         val AUTO_PAUSE = booleanPreferencesKey("auto_pause_enabled")
         val AUTO_RESUME = booleanPreferencesKey("auto_resume_enabled")
         val TTS_ENABLED = booleanPreferencesKey("tts_enabled")
@@ -46,8 +45,7 @@ class SettingsRepository(private val context: Context) {
                 ?: AppThemeMode.SYSTEM,
             gpsProfile = prefs[Keys.GPS_PROFILE]?.let { runCatching { GpsProfile.valueOf(it) }.getOrNull() }
                 ?: GpsProfile.BALANCED,
-            notificationInterval = prefs[Keys.NOTIFICATION_INTERVAL]?.let { runCatching { NotificationInterval.valueOf(it) }.getOrNull() }
-                ?: NotificationInterval.ONE_MINUTE,
+            notificationInterval = NotificationInterval.ONE_MINUTE,
             autoPauseEnabled = prefs[Keys.AUTO_PAUSE] ?: true,
             autoResumeEnabled = prefs[Keys.AUTO_RESUME] ?: true,
             ttsEnabled = prefs[Keys.TTS_ENABLED] ?: false,
@@ -75,10 +73,6 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setGpsProfile(profile: GpsProfile) {
         context.dataStore.edit { it[Keys.GPS_PROFILE] = profile.name }
-    }
-
-    suspend fun setNotificationInterval(interval: NotificationInterval) {
-        context.dataStore.edit { it[Keys.NOTIFICATION_INTERVAL] = interval.name }
     }
 
     suspend fun setAutoPauseEnabled(enabled: Boolean) {

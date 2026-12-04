@@ -1415,3 +1415,10 @@ Bagian ini memperbarui temuan audit awal berdasarkan source pada branch `fix/sma
 - [ ] Tutup PR setelah seluruh gate yang dapat diuji lulus; jangan merge hanya karena debug APK berhasil dibuat.
 
 Status ini tidak menyatakan aplikasi sudah siap produksi. Semua hasil yang memerlukan perangkat fisik atau signing key tetap terbuka sampai ada bukti aktual.
+
+
+## 5.4 Strict PRD alignment update
+
+- Notification refresh cadence is fixed to the PRD requirement of once per minute. The unrequested 5/10/30/60-minute user setting has been removed; persisted legacy values are ignored and normalize to one minute.
+- Share Image failures now surface an error toast instead of silently swallowing the error. The ViewModel also catches failures from both image generation and launching the Android share sheet.
+- Android CI runs on pull requests and pushes to `main`; feature-branch push runs are intentionally disabled to avoid duplicate CI executions for each PR commit. Documentation-only updates to README, point.md, DEVICE_QA.md, and RELEASE_SIGNING.md do not trigger Android builds.

@@ -206,13 +206,12 @@ class HistoryStatisticsViewModel(application: Application) : AndroidViewModel(ap
     fun shareJourneyImage(journeyId: Long, language: AppLanguage, onError: (Throwable) -> Unit) {
         viewModelScope.launch {
             runCatching {
-                withContext(Dispatchers.IO) {
+                val (title, uri) = withContext(Dispatchers.IO) {
                     val details = repository.getJourneyDetails(journeyId)
                         ?: error("Journey not found")
-                    val uri = exportManager.saveShareImageAndGetUri(details, language)
-                    details.journey.name to uri
+                    val shareUri = exportManager.saveShareImageAndGetUri(details, language)
+                    details.journey.name to shareUri
                 }
-            }.onSuccess { (title, uri) ->
                 exportManager.launchShareImageIntent(uri, title)
             }.onFailure(onError)
         }
