@@ -67,7 +67,19 @@ android {
     compose = true
     buildConfig = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      // Robolectric's default repo1.maven.org endpoint is rate-limiting CI (HTTP 429).
+      // Use Maven Central's canonical host for the Android SDK runtime artifact.
+      all { testTask ->
+        testTask.systemProperty(
+          "robolectric.dependency.repo.url",
+          "https://repo.maven.apache.org/maven2"
+        )
+      }
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
