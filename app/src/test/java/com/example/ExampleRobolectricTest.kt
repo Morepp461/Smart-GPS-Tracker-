@@ -2,6 +2,8 @@ package com.example
 
 import android.content.Context
 import android.content.res.Configuration
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -9,10 +11,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.example.model.AppLanguage
+import com.example.model.AppThemeMode
 import com.example.model.TransportMode
 import com.example.tracking.ActiveTrackingState
 import com.example.ui.screens.HomeTrackingScreen
 import com.example.ui.theme.SmartGpsTrackerTheme
+import com.example.ui.theme.DarkTextPrimary
+import com.example.ui.theme.LightTextPrimary
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -27,6 +32,27 @@ class ExampleRobolectricTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun `theme provides readable default content colors in dark and light modes`() {
+        var observedColor: Color? = null
+
+        composeRule.setContent {
+            SmartGpsTrackerTheme(themeMode = AppThemeMode.DARK) {
+                observedColor = LocalContentColor.current
+            }
+        }
+        composeRule.waitForIdle()
+        assertEquals(DarkTextPrimary, observedColor)
+
+        composeRule.setContent {
+            SmartGpsTrackerTheme(themeMode = AppThemeMode.LIGHT) {
+                observedColor = LocalContentColor.current
+            }
+        }
+        composeRule.waitForIdle()
+        assertEquals(LightTextPrimary, observedColor)
+    }
 
     @Test
     fun `app name matches Smart GPS Tracker in English and Indonesian`() {
