@@ -214,4 +214,11 @@
     <string name="widget_large_desc">Displays stopwatch, distance, current speed, average speed, and quick launch.</string>
     <string name="widget_open">Open App</string>
     <string name="section_notification">Tracking notifications</string>
+    <string name="setting_notification_interval">Notification update frequency</string>
+    <string name="setting_notification_interval_desc">Choose how often the ongoing tracking notification refreshes. Status changes still appear immediately.</string>
+    <string name="notification_interval_1_minute">Every minute</string>
+    <string name="notification_interval_5_minutes">Every 5 minutes</string>
+    <string name="notification_interval_10_minutes">Every 10 minutes</string>
+    <string name="notification_interval_30_minutes">Every 30 minutes</string>
+    <string name="notification_interval_1_hour">Every hour</string>
 </resources>

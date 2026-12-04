@@ -1419,6 +1419,6 @@ Status ini tidak menyatakan aplikasi sudah siap produksi. Semua hasil yang memer
 
 ## 5.4 Strict PRD alignment update
 
-- Notification refresh cadence is fixed to the PRD requirement of once per minute. The unrequested 5/10/30/60-minute user setting has been removed; persisted legacy values are ignored and normalize to one minute.
+- Configurable ongoing-notification cadence (1, 5, 10, 30, or 60 minutes) is retained because it is an owner-approved requirement in repository PRD Section 28. Default remains one minute; TTS remains independently scheduled every minute.
 - Share Image failures now surface an error toast instead of silently swallowing the error. The ViewModel also catches failures from both image generation and launching the Android share sheet.
 - Android CI runs on pull requests and pushes to `main`; feature-branch push runs are intentionally disabled to avoid duplicate CI executions for each PR commit. Documentation-only updates to README, point.md, DEVICE_QA.md, and RELEASE_SIGNING.md do not trigger Android builds.
