@@ -1330,7 +1330,7 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 - **Confirmed dark-theme defect:** the root app content had no theme-aware LocalContentColor owner. The top-level Scaffold used a transparent container, so Text composables without an explicit color could inherit Compose's default black content color. SmartGpsTrackerTheme now wraps its entire content in a full-size Material 3 Surface with colorScheme.background and colorScheme.onBackground. Nested Material components continue to provide their own semantic content colors.
 - **Locale configuration hardening:** MainActivity now provides both the localized Context and its matching LocalConfiguration. This keeps Compose resource resolution synchronized with the selected in-app language rather than changing only the context.
 - **Map context lifecycle hardening:** RouteMapView now keys its remembered OSMDroid MapView to the localized Context, so a language/configuration change cannot retain a view constructed from an obsolete configuration context. Existing lifecycle observer cleanup remains in place.
-- **Regression tests added:** Robolectric test verifies default content color is light in Dark mode and dark in Light mode. Android instrumentation test exercises Settings → Dark/English → Home → Light/Indonesian → Home → System defaults, and asserts the actual localized section title changes.
+- **Regression tests added:** Separate Robolectric tests verify default content color is light in Dark mode and dark in Light mode. Android instrumentation test exercises Settings → Dark/English → Home → Light/Indonesian → Home → System defaults, and asserts the actual localized section title changes.
 
 ## Full source audit performed
 
@@ -1351,7 +1351,7 @@ The critical implementation areas were rechecked at source level:
 - [x] Confirmed and fixed root default-content-color inheritance for Dark and Light themes.
 - [x] Added matching Compose LocalConfiguration for the selected in-app locale.
 - [x] Keyed OSMDroid MapView lifetime to the active localized Context.
-- [x] Added Robolectric theme contrast regression test.
+- [x] Added separate Robolectric theme contrast regression tests for Dark and Light modes.
 - [x] Added Android instrumentation regression test for repeated theme/language changes and navigation back to Home, including assertions that UI strings actually switch language.
 - [ ] Current-head CI must pass unit/Robolectric, lint, APK assembly, wrapper/schema checks, and Android instrumentation before the new build is accepted.
 - [ ] Emulator infrastructure failure from run 47227210810 must be distinguished from an assertion failure; that run's emulator reached boot-complete but Android system services returned Broken pipe and adb exited 224 before test execution.
