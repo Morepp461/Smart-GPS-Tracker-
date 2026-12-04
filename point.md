@@ -1446,3 +1446,11 @@ Status ini tidak menyatakan aplikasi sudah siap produksi. Semua hasil yang memer
 - [ ] Owner must configure permanent signing secrets; run the release workflow; verify signature and package identity; install and test the release APK.
 - [ ] Final code review, merge PR #3, then verify the default-branch CI result.
 - Production-ready status remains **BLOCKED** until every applicable gate above has evidence.
+
+
+## 5.7 Release workflow sequencing clarification — 2026-12-04
+
+- A manual-only workflow cannot be manually dispatched until its workflow definition exists on the default branch. To avoid a circular dependency between "signed release before PR #3 merge" and "release workflow only available after merge", the release workflow has been split into a workflow-only PR: [PR #4](https://github.com/Morepp461/Smart-GPS-Tracker-/pull/4).
+- PR #4 contains only `.github/workflows/android-release.yml`; it does not include application source changes. After the owner reviews and merges PR #4, configure the four permanent signing secrets and run **Actions → Android Release**, selecting branch `fix/smart-gps-final-ci`.
+- Install and test the resulting signed APK on the physical Android device. Only after that, physical-device QA, and current-head CI pass should PR #3 be merged.
+- PR #3 also contains the same release workflow file so the branch remains self-contained. Once PR #4 is merged, the identical file in PR #3 should produce no additional effective workflow change against the updated base.
