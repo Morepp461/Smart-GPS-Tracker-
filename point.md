@@ -1372,3 +1372,46 @@ The critical implementation areas were rechecked at source level:
 - [x] Gradle Wrapper and Room schema checks passed.
 - [ ] Android emulator instrumentation remains in progress in CI run `47255752185`; do not mark automated verification complete until it passes.
 - [ ] Physical-device QA and release signing/owner identity gates remain open.
+
+
+---
+
+# 5. Revalidation checkpoint — 2026-12-04
+
+Bagian ini memperbarui temuan audit awal berdasarkan source pada branch `fix/smart-gps-final-ci`. Temuan lama yang sudah berubah tidak boleh diperlakukan sebagai kondisi terkini.
+
+## 5.1 Temuan yang sudah diperbaiki / diverifikasi pada source
+
+- [x] **GAP-01 — Backup/privacy policy:** manifest sekarang memakai `android:allowBackup="false"`; `backup_rules.xml` mengecualikan root, files, database, shared preferences, dan external; `data_extraction_rules.xml` mengecualikan data tersebut untuk cloud backup dan device transfer.
+- [x] **GAP-02 — Precise location:** `FusedLocationTracker.hasLocationPermission()` hanya menerima `ACCESS_FINE_LOCATION`. Approximate-only tidak memenuhi syarat tracking.
+- [x] **GAP-03 — GPS preflight:** `startNewJourney()` memeriksa precise permission dan GPS provider aktif sebelum membuat Journey. Recovery/resume juga memeriksa keduanya.
+- [x] **GAP-04 — Room baseline:** schema aktif adalah version 1 dengan `exportSchema = true`; schema JSON dikontrol versi dan diverifikasi CI. Belum ada perubahan schema yang membutuhkan migration. Jangan menambahkan migration kosong atau destructive migration.
+- [x] **GAP-05 — Delete All Data:** `TrackingCoordinator.deleteAllDataSafely()` menghentikan timer aktif, location updates, foreground service, active journey pointer, tracking/recovery notifications, menghapus data repository, mereset state, dan memperbarui widget. Foreign key child records memakai `ON DELETE CASCADE`.
+- [x] **GAP-06 — Segment calories:** kalkulasi menggunakan `estimateCaloriesBySegments()`, mengalokasikan moving time ke segmen ACTIVE dan mengabaikan segmen pause. Unit tests tersedia. Nilai tetap estimasi, bukan pengukuran.
+- [x] **GAP-07 — Mode statistics:** `JourneyModeStatistics` menghitung jumlah/distance berdasarkan ACTIVE segments dan pasangan sampel GPS valid, dengan pengujian mode-switch, pause, long gap, recovery boundary, dan legacy journey.
+- [x] **GAP-08 — GPS provider strategy:** implementasi menggunakan Fused Location Provider sebagai satu-satunya provider sampel; `LocationManager` hanya memeriksa status GPS provider. Tidak ada fallback listener kedua yang dapat menggandakan sampel. Recovery provider tetap perlu device QA.
+- [x] **GAP-09 — PDF pagination:** generator PDF memiliki pagination dan test instrumentasi yang membuat catatan panjang, memeriksa header PDF, dan memastikan jumlah halaman lebih dari satu. Test ini belum dapat dinyatakan lulus sampai job emulator CI sukses.
+- [~] **GAP-10 — WakeLock/background:** service memperbarui WakeLock sebelum timeout dan melepaskannya pada `onDestroy()`. Perilaku background jangka panjang tetap NEEDS DEVICE QA pada perangkat OEM.
+- [x] **GAP-11 — Gradle Wrapper:** wrapper scripts, wrapper JAR, dan properties tersedia; CI memeriksa keberadaannya.
+- [x] **GAP-12 — Application identity:** pemilik proyek menyetujui `id.morepp.smartgpstracker`; applicationId telah diperbarui di Gradle. FileProvider authority memakai `${applicationId}` secara dinamis.
+
+## 5.2 CI dan release checkpoint
+
+- Automated run sebelumnya pada commit `34de1142ce36245347bca7133a3b391379550184` mencatat 37 unit/Robolectric tests lulus, lint sukses, dan debug APK berhasil dibuat.
+- Run `47256718106` kemudian gagal pada instrumentation karena emulator API 35 tidak merespons perintah ADB, dilaporkan sebagai `Unknown API Level` dan `No compatible devices connected`. Ini kegagalan emulator CI, bukan bukti test PDF lulus atau gagal pada assertion.
+- Opsi emulator CI telah diubah dengan menghapus `-accel off` agar runner dapat memakai akselerasi yang tersedia. Run pada head terbaru wajib diperiksa sebelum merge.
+- Workflow `.github/workflows/android-release.yml` ditambahkan untuk membangun dan memverifikasi signed release APK menggunakan repository secrets. Workflow akan berhenti dengan pesan eksplisit jika signing secrets belum tersedia.
+- **Belum ada release APK signed yang dapat didistribusikan.** Signing key harus dibuat dan disimpan oleh pemilik proyek melalui GitHub repository secrets; jangan pernah commit ke repository atau mengirim password/key lewat chat.
+
+## 5.3 Gate yang masih terbuka
+
+- [ ] CI pada head terbaru: unit/Robolectric, lint, debug APK, dan emulator instrumentation semuanya sukses.
+- [ ] Periksa semua layar dan state UI pada perangkat nyata.
+- [ ] Uji GPS fisik, kualitas sinyal, drift, akurasi, multi-mode, dan jarak pada rute nyata.
+- [ ] Uji screen-off/background, notification actions, TTS, widget, reboot recovery, battery saver, dan pembatasan OEM.
+- [ ] Uji seluruh export pada perangkat nyata dan aplikasi pembaca file.
+- [ ] Pemilik proyek menambahkan signing secrets dan menjalankan workflow release.
+- [ ] Instal dan verifikasi signed release APK pada perangkat nyata.
+- [ ] Tutup PR setelah seluruh gate yang dapat diuji lulus; jangan merge hanya karena debug APK berhasil dibuat.
+
+Status ini tidak menyatakan aplikasi sudah siap produksi. Semua hasil yang memerlukan perangkat fisik atau signing key tetap terbuka sampai ada bukti aktual.
