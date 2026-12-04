@@ -1454,3 +1454,12 @@ Status ini tidak menyatakan aplikasi sudah siap produksi. Semua hasil yang memer
 - PR #4 contains only `.github/workflows/android-release.yml`; it does not include application source changes. After the owner reviews and merges PR #4, configure the four permanent signing secrets and run **Actions → Android Release**, selecting branch `fix/smart-gps-final-ci`.
 - Install and test the resulting signed APK on the physical Android device. Only after that, physical-device QA, and current-head CI pass should PR #3 be merged.
 - PR #3 also contains the same release workflow file so the branch remains self-contained. Once PR #4 is merged, the identical file in PR #3 should produce no additional effective workflow change against the updated base.
+
+
+## 5.8 Owner decision — direct APK distribution, no private keystore — 2026-12-04
+
+- Owner confirmed the app will not be published to Google Play and does not require a private upload keystore.
+- Release variant signing is therefore configured to use the repository's existing stable `debug.keystore` via `debugConfig`. This produces an installable sideload APK without private signing secrets. Keep that exact key unchanged for future updates; changing it causes Android signature mismatch on update.
+- Android CI now assembles both debug and release variants and uploads `smart-gps-tracker-debug` and `smart-gps-tracker-release` artifacts after all preceding verification steps succeed.
+- Removed the private-keystore-only `android-release.yml` workflow. The separate workflow-only PR #4 is obsolete and should be closed.
+- Remaining gates are current-head automated CI (including PDF instrumentation assertions) and physical-device QA. The release APK must be delivered only after CI succeeds; do not claim device-only GPS/background behavior verified without handset evidence.
