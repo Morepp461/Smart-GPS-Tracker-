@@ -42,7 +42,7 @@ gradlew.bat :app:lintDebug
 gradlew.bat :app:assembleRelease
 ```
 
-The release build requires a valid signing keystore. Keep signing credentials outside version control and provide them through `KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD`, and optionally `KEY_ALIAS` (defaults to `upload`). Never share signing credentials in chat or commit them to the repository. The GitHub Actions release workflow expects the protected repository secrets `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`, and optionally `KEY_ALIAS`. Debug APKs are signed with the repository's shared development-only `debug.keystore` so successive debug builds can update the same installation. This key is not for release signing.
+The release build requires a valid signing keystore. Keep signing credentials outside version control and provide them through `KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD`, and optionally `KEY_ALIAS` (defaults to `upload`). Never share signing credentials in chat or commit them to the repository. The automated signed-release workflow is deferred until physical-device QA is complete and the release pipeline is enabled on the default branch. See `RELEASE_SIGNING.md` for the permanent-key and GitHub Secrets procedure. Debug APKs are signed with the repository's shared development-only `debug.keystore` so successive debug builds can update the same installation. This key is not for release signing.
 
 ## CSV Export Schema
 
