@@ -1430,3 +1430,19 @@ Status ini tidak menyatakan aplikasi sudah siap produksi. Semua hasil yang memer
 - The configured Robolectric runtime repository is being moved to the Google Cloud Storage Maven Central mirror to avoid the current Central rate limit. This is a CI dependency-resolution change, not a test assertion fix.
 - [ ] Re-run current-head CI and verify all unit/Robolectric tests execute and pass; inspect reports for any remaining assertion failures.
 - [ ] Confirm the independent PDF instrumentation job completes and its assertions pass.
+
+
+## 5.6 Current release checkpoint — 2026-12-04 (owner request: complete remaining work)
+
+- Current PR: #3, branch `fix/smart-gps-final-ci`, target `main`. The PR remains open and unmerged.
+- Latest verified successful automated stage on the preceding commit: 37 unit/Robolectric tests passed; Android Lint passed; debug APK assembled and uploaded; Gradle Wrapper and Room schema checks passed.
+- Run `47267865410` on commit `a389a7e3de7e268036ba6bf40e183afa7820a3c8`: the PDF instrumentation job did **not** execute its assertions. Android emulator package installation failed with `INSTALL_FAILED_VERIFICATION_FAILURE` because integrity verification timed out. UTP then reported zero tests and AGP failed while trying to parse the malformed/empty test-result XML. The resulting Gradle report `NullPointerException` is secondary to the failed APK installation; it is not evidence of a PDF generator assertion failure.
+- CI workflow change on `dd53e3da1b355728146bafc91c8bfefb20c4d7aa`: disable Android package verification on the disposable CI emulator before installing instrumentation APKs. This must be confirmed by the next run; do not mark emulator tests passed based on the configuration change alone.
+- Added `.github/workflows/android-release.yml` on `07b11ff526e8bf0b7450430913f88318b4c5332d`. It is a manual, owner-controlled release workflow. It requires repository Actions secrets `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`, and `KEY_ALIAS`; it decodes the owner-provided permanent key only into the runner temp directory, builds `assembleRelease`, verifies APK signature and application ID, and uploads the signed APK. No temporary signing key is generated.
+- The release workflow is present on the PR branch and becomes manually runnable from the Actions tab after it is merged to the default branch. It cannot produce a signed release until the owner has created/backed up the permanent keystore and configured all four secrets.
+- Physical-device QA remains owner/device-dependent. The repository contains `DEVICE_QA.md`; none of its physical-device checkboxes may be marked complete without actual evidence from the Android handset. In particular, GPS accuracy, screen-off/background operation, OEM battery restrictions, TTS, notification cadence/actions, widgets, recovery, and export/share still require physical verification.
+- [ ] Current-head CI must pass both jobs, including actual PDF instrumentation assertions.
+- [ ] Physical-device QA must be executed and recorded on the target handset.
+- [ ] Owner must configure permanent signing secrets; run the release workflow; verify signature and package identity; install and test the release APK.
+- [ ] Final code review, merge PR #3, then verify the default-branch CI result.
+- Production-ready status remains **BLOCKED** until every applicable gate above has evidence.
