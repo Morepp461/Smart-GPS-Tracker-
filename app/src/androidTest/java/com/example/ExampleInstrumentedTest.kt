@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -41,7 +42,9 @@ class ExampleInstrumentedTest {
     composeTestRule.onNodeWithTag("theme_dark_option").performClick()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("lang_english_option").performClick()
-    composeTestRule.waitForIdle()
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithText("Appearance & Language").fetchSemanticsNodes().isNotEmpty()
+    }
     composeTestRule.onNodeWithText("Appearance & Language").assertIsDisplayed()
 
     composeTestRule.onNodeWithTag("nav_home").performClick()
@@ -53,7 +56,9 @@ class ExampleInstrumentedTest {
     composeTestRule.onNodeWithTag("theme_light_option").performClick()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("lang_indonesian_option").performClick()
-    composeTestRule.waitForIdle()
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithText("Tampilan & Bahasa").fetchSemanticsNodes().isNotEmpty()
+    }
     composeTestRule.onNodeWithText("Tampilan & Bahasa").assertIsDisplayed()
 
     composeTestRule.onNodeWithTag("nav_home").performClick()
