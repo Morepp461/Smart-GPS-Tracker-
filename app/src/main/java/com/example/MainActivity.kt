@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -122,7 +123,10 @@ fun SmartGpsTrackerRoot(
         LocaleHelper.localizedContext(baseContext, preferences.language)
     }
 
-    CompositionLocalProvider(LocalContext provides localizedContext) {
+    CompositionLocalProvider(
+        LocalContext provides localizedContext,
+        LocalConfiguration provides localizedContext.resources.configuration
+    ) {
         SmartGpsTrackerTheme(themeMode = preferences.themeMode) {
             val navController = rememberNavController()
             val navBackStackEntry by navController.currentBackStackEntryAsState()
