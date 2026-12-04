@@ -224,7 +224,9 @@ private fun OsmMapContainer(
     val startLabel = stringResource(R.string.map_start_marker)
     val endLabel = stringResource(if (isLiveTracking) R.string.map_current_marker else R.string.map_end_marker)
 
-    val mapView = remember {
+    // Recreate the Android View when the localized Context changes; never retain a MapView
+    // created from an obsolete configuration context after an in-app language switch.
+    val mapView = remember(context) {
         runCatching {
             // Identify this app to the public OSM tile service instead of using a generic library UA.
             Configuration.getInstance().userAgentValue =
