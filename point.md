@@ -1386,14 +1386,14 @@ Bagian ini memperbarui temuan audit awal berdasarkan source pada branch `fix/sma
 - [x] **GAP-02 — Precise location:** `FusedLocationTracker.hasLocationPermission()` hanya menerima `ACCESS_FINE_LOCATION`. Approximate-only tidak memenuhi syarat tracking.
 - [x] **GAP-03 — GPS preflight:** `startNewJourney()` memeriksa precise permission dan GPS provider aktif sebelum membuat Journey. Recovery/resume juga memeriksa keduanya.
 - [x] **GAP-04 — Room baseline:** schema aktif adalah version 1 dengan `exportSchema = true`; schema JSON dikontrol versi dan diverifikasi CI. Belum ada perubahan schema yang membutuhkan migration. Jangan menambahkan migration kosong atau destructive migration.
-- [x] **GAP-05 — Delete All Data:** `TrackingCoordinator.deleteAllDataSafely()` menghentikan timer aktif, location updates, foreground service, active journey pointer, tracking/recovery notifications, menghapus data repository, mereset state, dan memperbarui widget. Foreign key child records memakai `ON DELETE CASCADE`.
+- [~] **GAP-05 — Delete All Data:** `TrackingCoordinator.deleteAllDataSafely()` menghentikan timer aktif, location updates, foreground service, active journey pointer, tracking/recovery notifications, menghapus data repository, mereset state, dan memperbarui widget. Foreign key child records memakai `ON DELETE CASCADE`.
 - [x] **GAP-06 — Segment calories:** kalkulasi menggunakan `estimateCaloriesBySegments()`, mengalokasikan moving time ke segmen ACTIVE dan mengabaikan segmen pause. Unit tests tersedia. Nilai tetap estimasi, bukan pengukuran.
 - [x] **GAP-07 — Mode statistics:** `JourneyModeStatistics` menghitung jumlah/distance berdasarkan ACTIVE segments dan pasangan sampel GPS valid, dengan pengujian mode-switch, pause, long gap, recovery boundary, dan legacy journey.
-- [x] **GAP-08 — GPS provider strategy:** implementasi menggunakan Fused Location Provider sebagai satu-satunya provider sampel; `LocationManager` hanya memeriksa status GPS provider. Tidak ada fallback listener kedua yang dapat menggandakan sampel. Recovery provider tetap perlu device QA.
-- [x] **GAP-09 — PDF pagination:** generator PDF memiliki pagination dan test instrumentasi yang membuat catatan panjang, memeriksa header PDF, dan memastikan jumlah halaman lebih dari satu. Test ini belum dapat dinyatakan lulus sampai job emulator CI sukses.
+- [~] **GAP-08 — GPS provider strategy:** implementasi menggunakan Fused Location Provider sebagai satu-satunya provider sampel; `LocationManager` hanya memeriksa status GPS provider. Tidak ada fallback listener kedua yang dapat menggandakan sampel. Recovery provider tetap perlu device QA.
+- [~] **GAP-09 — PDF pagination:** generator PDF memiliki pagination dan test instrumentasi yang membuat catatan panjang, memeriksa header PDF, dan memastikan jumlah halaman lebih dari satu. Test ini belum dapat dinyatakan lulus sampai job emulator CI sukses.
 - [~] **GAP-10 — WakeLock/background:** service memperbarui WakeLock sebelum timeout dan melepaskannya pada `onDestroy()`. Perilaku background jangka panjang tetap NEEDS DEVICE QA pada perangkat OEM.
 - [x] **GAP-11 — Gradle Wrapper:** wrapper scripts, wrapper JAR, dan properties tersedia; CI memeriksa keberadaannya.
-- [x] **GAP-12 — Application identity:** pemilik proyek menyetujui `id.morepp.smartgpstracker`; applicationId telah diperbarui di Gradle. FileProvider authority memakai `${applicationId}` secara dinamis.
+- [~] **GAP-12 — Application identity:** pemilik proyek menyetujui `id.morepp.smartgpstracker`; applicationId telah diperbarui di Gradle. FileProvider authority memakai `${applicationId}` secara dinamis.
 
 ## 5.2 CI dan release checkpoint
 
