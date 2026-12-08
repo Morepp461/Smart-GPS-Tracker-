@@ -76,6 +76,7 @@ fun SettingsScreen(
     onTestVoice: (TtsLanguage) -> Boolean,
     onDeleteAllData: () -> Unit,
     onOpenGpxManager: () -> Unit,
+    onOpenWearables: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -201,6 +202,19 @@ fun SettingsScreen(
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = onOpenGpxManager, modifier = Modifier.fillMaxWidth()) {
                     Text("Open GPX Manager")
+                }
+            }
+
+            LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+                Text("Smartwatch Integration", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    "Connect compatible Bluetooth LE heart-rate sensors and smartwatches. More integrations depend on each device's supported standards and official APIs.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onOpenWearables, modifier = Modifier.fillMaxWidth()) {
+                    Text("Open Wearable Connect")
                 }
             }
 
