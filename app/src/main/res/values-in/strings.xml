@@ -227,4 +227,11 @@
     <string name="mountain_vertical_speed">Laju Vertikal</string>
     <string name="mountain_temp_sensor_missing">Sensor suhu lingkungan tidak tersedia di ponsel ini. Suhu baterai tidak digunakan sebagai suhu udara.</string>
 
+
+    <string name="mountain_temp_source_phone">Sumber: sensor suhu lingkungan ponsel</string>
+    <string name="mountain_heart_rate">Detak Jantung</string>
+    <string name="mountain_wearable_status">Status Wearable</string>
+    <string name="mountain_wearable_live">Data langsung</string>
+    <string name="mountain_wearable_not_connected">Belum terhubung</string>
+
 </resources>
