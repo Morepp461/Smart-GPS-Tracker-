@@ -13,6 +13,8 @@ import com.example.database.JourneyRepository
 import com.example.database.LocationSampleEntity
 import com.example.database.EnvironmentalSampleEntity
 import com.example.database.WearableSampleEntity
+import com.example.gpx.GpxPoint
+import com.example.gpx.RouteMatcher
 import com.example.wearable.BleHeartRateMonitor
 import com.example.distance.DistanceCalculator
 import com.example.location.FusedLocationTracker
@@ -103,6 +105,11 @@ class TrackingCoordinator(
     private var lastPersistedSeconds: Long = 0L
     private var lastMinuteBucket: Long = 0L
     private var customName: String = ""
+    private var routeToFollow: List<List<GpxPoint>> = emptyList()
+    private var routeToFollowName: String? = null
+    private var offRouteThresholdMeters: Double = 60.0
+    private var offRouteConsecutiveSamples = 0
+    private var onRouteConsecutiveSamples = 0
 
     private val _state = MutableStateFlow(ActiveTrackingState())
     val state: StateFlow<ActiveTrackingState> = _state.asStateFlow()
@@ -160,6 +167,23 @@ class TrackingCoordinator(
             journey = refreshed,
             validSamplesCount = validSamples.size
         )
+    }
+
+    fun setRouteToFollow(name: String?, segments: List<List<GpxPoint>>, thresholdMeters: Double = 60.0) {
+        routeToFollow = segments.filter { it.size >= 2 }
+        routeToFollowName = name?.takeIf { it.isNotBlank() }
+        offRouteThresholdMeters = thresholdMeters.coerceIn(15.0, 500.0)
+        offRouteConsecutiveSamples = 0
+        onRouteConsecutiveSamples = 0
+        _state.value = _state.value.copy(routeFollowingName = routeToFollowName, routeProgressFraction = if (routeToFollow.isNotEmpty()) 0.0 else null, distanceFromRouteMeters = null, isOffRoute = false)
+    }
+
+    fun clearRouteToFollow() {
+        routeToFollow = emptyList()
+        routeToFollowName = null
+        offRouteConsecutiveSamples = 0
+        onRouteConsecutiveSamples = 0
+        _state.value = _state.value.copy(routeFollowingName = null, routeProgressFraction = null, distanceFromRouteMeters = null, isOffRoute = false)
     }
 
     fun startNewJourney(
@@ -534,6 +558,20 @@ class TrackingCoordinator(
             )
             repository.insertSample(sampleEntity)
 
+            val routeMatch = if (validation.isValid && routeToFollow.isNotEmpty()) RouteMatcher.matchSegments(fix.latitude, fix.longitude, routeToFollow) else null
+            var routeOffRoute = cur.isOffRoute
+            if (routeMatch != null) {
+                if (routeMatch.nearestDistanceMeters > offRouteThresholdMeters) {
+                    offRouteConsecutiveSamples++
+                    onRouteConsecutiveSamples = 0
+                    if (offRouteConsecutiveSamples >= 3) routeOffRoute = true
+                } else if (routeMatch.nearestDistanceMeters < offRouteThresholdMeters * 0.65) {
+                    onRouteConsecutiveSamples++
+                    offRouteConsecutiveSamples = 0
+                    if (onRouteConsecutiveSamples >= 2) routeOffRoute = false
+                }
+            }
+            val routeDeviationStarted = !cur.isOffRoute && routeOffRoute
             val autoAction = autoPauseController.onSampleEvaluated(
                 currentStatus = cur.status,
                 isMovingSample = validation.isMovingSample,
@@ -617,6 +655,10 @@ class TrackingCoordinator(
                 averageSpeedTotalKmh = avgTotal,
                 maxSpeedKmh = newMaxSpeed,
                 currentAltitudeMeters = fix.altitudeMeters ?: cur.currentAltitudeMeters,
+                routeFollowingName = routeToFollowName,
+                routeProgressFraction = routeMatch?.progressFraction ?: cur.routeProgressFraction,
+                distanceFromRouteMeters = routeMatch?.nearestDistanceMeters ?: cur.distanceFromRouteMeters,
+                isOffRoute = routeOffRoute,
                 estimatedCaloriesKcal = calories,
                 validSampleCount = cur.validSampleCount + if (validation.isValid) 1 else 0,
                 rejectedSampleCount = cur.rejectedSampleCount + if (!validation.isValid) 1 else 0,
@@ -633,6 +675,9 @@ class TrackingCoordinator(
                 }
             )
 
+            if (routeDeviationStarted && routeMatch != null) {
+                ttsManager.announceRouteDeviation(routeMatch.nearestDistanceMeters, currentPreferences.ttsLanguage, currentPreferences.ttsEnabled)
+            }
             if (autoAction != AutoPauseAction.NONE) {
                 updateNotificationNow()
                 WidgetUpdater.refreshWidgets(appContext, _state.value)
@@ -751,6 +796,8 @@ class TrackingCoordinator(
         lastPersistedSeconds = 0L
         lastMinuteBucket = 0L
         customName = journeyName
+        offRouteConsecutiveSamples = 0
+        onRouteConsecutiveSamples = 0
 
         val locEnabled = locationTracker.isLocationEnabled()
         val hasPerm = locationTracker.hasLocationPermission()
@@ -765,6 +812,10 @@ class TrackingCoordinator(
             gpsStatus = if (locEnabled && hasPerm) GpsStatus.ACQUIRING else GpsStatus.UNAVAILABLE,
             isLocationEnabled = locEnabled,
             hasLocationPermission = hasPerm,
+            routeFollowingName = routeToFollowName,
+            routeProgressFraction = if (routeToFollow.isNotEmpty()) 0.0 else null,
+            distanceFromRouteMeters = null,
+            isOffRoute = false,
             errorMessageResId = when {
                 !hasPerm -> R.string.gps_permission_needed
                 !locEnabled -> R.string.gps_disabled_error
