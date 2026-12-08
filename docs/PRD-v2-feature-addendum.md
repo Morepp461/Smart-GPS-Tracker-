@@ -147,6 +147,73 @@ Introduce a modular wearable integration layer. Phone tracking remains authorita
 - Expose a compatibility matrix (brand, model/OS, integration method, supported metrics, limitations).
 - If unsupported, provide a truthful unsupported-device state rather than a fake connected state.
 
+
+### 5.1 All-brand compatibility strategy (approved scope)
+
+Product requirement: target broad compatibility across smartwatch brands and models, without claiming that every model exposes every capability. Compatibility is capability-based, not brand-name-based.
+
+#### Integration layers, in priority order
+1. **Generic Bluetooth LE / GATT**
+   - Discover and connect to user-selected BLE devices.
+   - Inspect advertised services and characteristics; enable only recognized, documented standard profiles.
+   - Support standard Heart Rate Service (0x180D) and Battery Service (0x180F) where exposed and permitted.
+   - Support Health Thermometer Service (0x1809) only when a device exposes a genuine temperature measurement characteristic with documented semantics; do not assume this means outdoor ambient temperature on a watch.
+   - Support additional standard profiles only after their UUIDs, characteristic formats, permissions, and semantics are verified against Bluetooth SIG specifications.
+   - Pairing alone does not imply sensor access. Many watches expose proprietary GATT protocols or restrict sensor streaming to their companion app.
+
+2. **Android Health Connect**
+   - Use Health Connect as the cross-vendor historical/record exchange layer where a watch's companion app writes data into Health Connect.
+   - Read supported records only with granular user permission; preserve source application/device metadata and measurement timestamps.
+   - Treat Health Connect as asynchronous/history exchange, not a guaranteed low-latency live sensor stream.
+   - Support the available exercise, heart-rate, distance, elevation-gain, skin-temperature and other records only when the platform version and provider actually expose them.
+   - Skin temperature is not equivalent to ambient air temperature. Never relabel it as outdoor temperature.
+
+3. **Platform-native companion**
+   - Wear OS: dedicated companion app using Wear OS Data Layer APIs for supported Wear OS devices paired with Android.
+   - Other watch operating systems: use their official mobile SDK/API only where publicly documented and access is granted. Maintain adapters behind a common interface.
+   - Do not promise direct integration for a vendor that requires a closed partner program, commercial license, cloud account, or unavailable SDK. Record it as a constrained integration and do not silently introduce cloud upload.
+
+4. **File-based interoperability fallback**
+   - Allow users to import supported activity files such as GPX and, after a separate validated implementation, FIT/TCX where useful.
+   - File import is not live smartwatch connectivity; label it clearly as activity import.
+   - Preserve original files and source metadata locally.
+
+#### Unified adapter contract
+Each adapter must expose capabilities rather than a hard-coded list of marketing features:
+- discovery / connection state
+- device identity (non-sensitive display name, manufacturer/model if available)
+- supported metric types
+- live vs historical availability
+- measurement timestamp, receipt timestamp, unit, source, and quality/freshness
+- permissions/consent state
+- disconnect, retry, and last-sync state
+- limitations and integration method
+
+Normalize data into a common internal model while retaining original source values and metadata. Do not synthesize missing readings.
+
+#### Capability labels in UI
+- **Live:** streaming from a currently connected device.
+- **Synced:** imported from Health Connect or vendor API; not necessarily current.
+- **File import:** loaded from a user-selected activity file.
+- **Unavailable:** unsupported, permission denied, disconnected, or not exposed by the device.
+
+The compatibility screen must show exact capabilities for the connected model, not a generic green "connected" indicator.
+
+#### Privacy and cloud constraints
+- Default behavior remains local-only.
+- Do not add vendor cloud integrations that upload journey or health data unless the user separately approves a clearly documented product/privacy change.
+- If an official vendor integration inherently requires a cloud service, keep it disabled by default and document the data flow, account requirement, retention, and limitations before implementation.
+- No scraping, reverse engineering, undocumented proprietary BLE commands, or bypassing vendor app restrictions.
+
+#### Compatibility acceptance criteria
+- A standards-based BLE heart-rate sensor can be discovered and used where it exposes the standard service.
+- A BLE device without recognized sensor services can connect only as an identified device, not be shown as a sensor source.
+- Health Connect records from different supported companion apps can be read under granular permission, with source and timestamps preserved.
+- Wear OS communication works through its documented Data Layer path.
+- Unsupported/proprietary devices show an accurate limitation and do not fabricate live readings.
+- The app's phone GPS journey continues if any wearable adapter disconnects.
+- Automated tests cover adapter capability negotiation, stale readings, duplicate records, permissions, and reconnect behavior.
+
 ### Resilience and privacy
 - Phone GPS session remains active if the watch disconnects, powers off, or runs out of battery.
 - Show last sync time and stale sensor status.
