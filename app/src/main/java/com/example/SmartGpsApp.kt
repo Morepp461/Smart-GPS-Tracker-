@@ -4,6 +4,7 @@ import android.app.Application
 import com.example.database.JourneyRepository
 import com.example.database.SmartGpsDatabase
 import com.example.export.ExportManager
+import com.example.gpx.GpxLibraryRepository
 import com.example.notification.TrackingNotificationManager
 import com.example.settings.SettingsRepository
 import com.example.speech.JourneyTtsManager
@@ -26,6 +27,8 @@ class SmartGpsApp : Application() {
     lateinit var trackingCoordinator: TrackingCoordinator
         private set
     lateinit var exportManager: ExportManager
+        private set
+    lateinit var gpxLibraryRepository: GpxLibraryRepository
         private set
 
     override fun onCreate() {
@@ -50,6 +53,7 @@ class SmartGpsApp : Application() {
             ttsManager = ttsManager
         )
         exportManager = ExportManager(this)
+        gpxLibraryRepository = GpxLibraryRepository(this, database)
     }
 
     private fun configureOsmdroid() {
