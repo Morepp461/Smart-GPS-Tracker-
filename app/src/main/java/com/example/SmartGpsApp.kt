@@ -5,6 +5,7 @@ import com.example.database.JourneyRepository
 import com.example.database.SmartGpsDatabase
 import com.example.export.ExportManager
 import com.example.gpx.GpxLibraryRepository
+import com.example.wearable.BleHeartRateMonitor
 import com.example.notification.TrackingNotificationManager
 import com.example.settings.SettingsRepository
 import com.example.speech.JourneyTtsManager
@@ -30,6 +31,8 @@ class SmartGpsApp : Application() {
         private set
     lateinit var gpxLibraryRepository: GpxLibraryRepository
         private set
+    lateinit var wearableMonitor: BleHeartRateMonitor
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -46,12 +49,14 @@ class SmartGpsApp : Application() {
         notificationManager = TrackingNotificationManager(this)
         notificationManager.ensureChannels()
         ttsManager = JourneyTtsManager(this)
+        wearableMonitor = BleHeartRateMonitor(this)
         trackingCoordinator = TrackingCoordinator(
             appContext = this,
             repository = journeyRepository,
             settingsRepository = settingsRepository,
             notificationManager = notificationManager,
-            ttsManager = ttsManager
+            ttsManager = ttsManager,
+            wearableMonitor = wearableMonitor
         )
         exportManager = ExportManager(this)
         gpxLibraryRepository = GpxLibraryRepository(this, database)
