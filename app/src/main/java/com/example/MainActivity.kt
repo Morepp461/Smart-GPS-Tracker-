@@ -334,6 +334,7 @@ fun SmartGpsTrackerRoot(
                                 val app = LocalContext.current.applicationContext as SmartGpsApp
                                 WearableConnectScreen(
                                     monitor = app.wearableMonitor,
+                                    healthConnect = app.healthConnectAdapter,
                                     onBack = { navController.popBackStack() }
                                 )
                             }
