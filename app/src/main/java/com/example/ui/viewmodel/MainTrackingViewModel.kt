@@ -42,7 +42,7 @@ class MainTrackingViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    fun setRouteToFollow(routeId: Long) {
+    fun setRouteToFollow(routeId: Long, thresholdMeters: Double = 60.0) {
         viewModelScope.launch {
             val details = app.gpxLibraryRepository.details(routeId) ?: return@launch
             val segments = details.points.filter { it.pointType != "WAYPOINT" }.groupBy { it.segmentIndex }.toSortedMap().values.map { points ->
@@ -50,7 +50,7 @@ class MainTrackingViewModel(application: Application) : AndroidViewModel(applica
                     GpxPoint(point.latitude, point.longitude, point.elevationMeters, point.timestampMs, point.name, point.description)
                 }
             }
-            coordinator.setRouteToFollow(details.route.name, segments)
+            coordinator.setRouteToFollow(details.route.name, segments, thresholdMeters)
         }
     }
 
