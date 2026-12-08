@@ -158,11 +158,12 @@ fun GpxManagerScreen(
                 Text(details.route.name, style = MaterialTheme.typography.titleLarge)
                 Text("Distance: ${"%.2f".format(details.route.routeDistanceMeters / 1000.0)} km")
                 Text("Elevation data: ${if (details.route.hasElevation) "Available" else "Not provided by GPX"}")
+                Text("Waypoints: ${details.points.count { it.pointType == "WAYPOINT" }}")
                 OutlinedButton(onClick = { onUseRoute(details.route.id) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Use this route for tracking")
                 }
                 RouteMapView(
-                    points = details.points.map {
+                    points = details.points.filter { it.pointType != "WAYPOINT" }.map {
                         RoutePoint(
                             latitude = it.latitude,
                             longitude = it.longitude,
