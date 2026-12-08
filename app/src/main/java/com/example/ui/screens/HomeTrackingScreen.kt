@@ -542,7 +542,8 @@ fun HomeTrackingScreen(
                         routePoints = trackingState.routePoints,
                         currentAltitudeMeters = trackingState.currentAltitudeMeters,
                         ambientTemperatureCelsius = trackingState.ambientTemperatureCelsius,
-                        ambientTemperatureTimestampMs = trackingState.ambientTemperatureTimestampMs
+                        ambientTemperatureTimestampMs = trackingState.ambientTemperatureTimestampMs,
+                        heartRateBpm = trackingState.heartRateBpm
                     )
                 }
 
