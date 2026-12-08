@@ -42,7 +42,8 @@ object MountainMetrics {
         var latestSeconds = 0.0
         val filteredValues = mutableListOf<Double>(filtered)
 
-        usable.drop(1).forEach { sample ->
+        usable.drop(1).forEachIndexed { index, sample ->
+            val previousSample = usable[index]
             val raw = sample.altitudeMeters!!
             // Conservative low-pass filter: 35% new sample, 65% prior filtered value.
             filtered += (raw - filtered) * 0.35
@@ -51,7 +52,7 @@ object MountainMetrics {
                 if (delta > 0) gain += delta else loss += -delta
                 anchor = filtered
                 latestDelta = delta
-                latestSeconds = ((sample.timestampMs - usable[usable.indexOf(sample) - 1].timestampMs) / 1000.0).coerceAtLeast(0.0)
+                latestSeconds = ((sample.timestampMs - previousSample.timestampMs) / 1000.0).coerceAtLeast(0.0)
             }
             filteredValues += filtered
         }
