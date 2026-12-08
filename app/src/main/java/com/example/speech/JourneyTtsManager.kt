@@ -225,6 +225,22 @@ class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListe
         return parts.joinToString(" ")
     }
 
+
+    fun announceRouteDeviation(distanceMeters: Double, language: TtsLanguage, enabled: Boolean) {
+        if (!enabled || isPhoneCallActive()) return
+        val engine = tts ?: return
+        if (isSpeakingAtom.get() || engine.isSpeaking) return
+        applyLanguage(language)
+        if (_engineStatus.value != TtsEngineStatus.READY) return
+        val roundedMeters = distanceMeters.toInt().coerceAtLeast(0)
+        val message = if (language == TtsLanguage.INDONESIAN) {
+            "Anda mulai menyimpang dari rute sekitar $roundedMeters meter."
+        } else {
+            "You are about $roundedMeters meters away from the planned route."
+        }
+        speakSafely(message)
+    }
+
     private fun speakSafely(text: String): Boolean {
         val engine = tts ?: return false
         if (!requestSpeechAudioFocus()) return false
