@@ -24,6 +24,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -36,14 +40,41 @@ import androidx.compose.material3.IconButton
 import com.example.ui.components.LiquidGlassCard
 import com.example.wearable.BleConnectionStatus
 import com.example.wearable.BleHeartRateMonitor
+import com.example.wearable.HealthConnectAdapter
+import com.example.wearable.HealthConnectAvailability
+import com.example.wearable.WearableReading
+import androidx.health.connect.client.PermissionController
+import java.time.Duration
+import java.time.Instant
+import kotlinx.coroutines.launch
 
 @Composable
 fun WearableConnectScreen(
     monitor: BleHeartRateMonitor,
+    healthConnect: HealthConnectAdapter,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var syncedHeartRates by remember { mutableStateOf<List<WearableReading<Int>>>(emptyList()) }
+    var healthMessage by remember { mutableStateOf(healthConnect.availability().name) }
+    val healthPermissionLauncher = rememberLauncherForActivityResult(
+        PermissionController.createRequestPermissionResultContract()
+    ) { granted ->
+        if (granted.containsAll(healthConnect.requiredPermissions())) {
+            scope.launch {
+                runCatching {
+                    healthConnect.readHeartRate(Instant.now().minus(Duration.ofHours(24)), Instant.now())
+                }.onSuccess {
+                    syncedHeartRates = it
+                    healthMessage = "Synced ${it.size} heart-rate samples from the last 24 hours."
+                }.onFailure { healthMessage = it.message ?: "Health Connect read failed." }
+            }
+        } else {
+            healthMessage = "Heart-rate read permission was not granted."
+        }
+    }
     val devices by monitor.devices.collectAsState()
     val status by monitor.status.collectAsState()
     val connectedName by monitor.connectedName.collectAsState()
@@ -122,6 +153,46 @@ fun WearableConnectScreen(
                     }
                     Button(onClick = { monitor.connect(device) }) { Text("Connect") }
                 }
+            }
+        }
+
+
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+            Text("Health Connect", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Read historical heart-rate records from compatible watch companion apps. This is a sync/history channel, not a guaranteed live stream.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(healthMessage, style = MaterialTheme.typography.bodySmall)
+            Button(
+                onClick = {
+                    scope.launch {
+                        when (healthConnect.availability()) {
+                            HealthConnectAvailability.AVAILABLE -> {
+                                if (healthConnect.hasPermissions()) {
+                                    runCatching {
+                                        healthConnect.readHeartRate(Instant.now().minus(Duration.ofHours(24)), Instant.now())
+                                    }.onSuccess {
+                                        syncedHeartRates = it
+                                        healthMessage = "Synced ${it.size} heart-rate samples from the last 24 hours."
+                                    }.onFailure { healthMessage = it.message ?: "Health Connect read failed." }
+                                } else {
+                                    healthPermissionLauncher.launch(healthConnect.requiredPermissions())
+                                }
+                            }
+                            HealthConnectAvailability.PROVIDER_UPDATE_REQUIRED -> healthMessage = "Update Health Connect to continue."
+                            HealthConnectAvailability.UNAVAILABLE -> healthMessage = "Health Connect is unavailable on this device."
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Check / Sync Health Connect") }
+            syncedHeartRates.takeLast(8).reversed().forEach { reading ->
+                Text(
+                    "${reading.value} bpm • ${reading.sourceName} • ${java.text.DateFormat.getTimeInstance().format(java.util.Date(reading.measuredAtMs))}",
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         }
 
