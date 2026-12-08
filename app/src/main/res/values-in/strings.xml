@@ -234,4 +234,8 @@
     <string name="mountain_wearable_live">Data langsung</string>
     <string name="mountain_wearable_not_connected">Belum terhubung</string>
 
+    <string name="route_following_title">Panduan Rute GPX</string>
+    <string name="route_following_on_route">Masih berada di sekitar rute</string>
+    <string name="route_following_off_route">Menyimpang sekitar %.0f meter dari rute</string>
+    <string name="route_following_progress">Progres rute: %1$d%%</string>
 </resources>
