@@ -85,3 +85,92 @@ data class JourneySegmentEntity(
     val startTimestampMs: Long,
     val endTimestampMs: Long? = null
 )
+
+
+@Entity(
+    tableName = "imported_routes",
+    indices = [Index(value = ["importedAtMs"])]
+)
+data class ImportedRouteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val originalFileName: String,
+    val privateFilePath: String,
+    val importedAtMs: Long,
+    val gpxVersion: String,
+    val pointCount: Int,
+    val routeDistanceMeters: Double,
+    val hasElevation: Boolean
+)
+
+@Entity(
+    tableName = "imported_route_points",
+    foreignKeys = [
+        ForeignKey(
+            entity = ImportedRouteEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["routeId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index(value = ["routeId", "sequenceIndex"], unique = true)]
+)
+data class ImportedRoutePointEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val routeId: Long,
+    val sequenceIndex: Int,
+    val segmentIndex: Int,
+    val pointType: String,
+    val latitude: Double,
+    val longitude: Double,
+    val elevationMeters: Double? = null,
+    val timestampMs: Long? = null,
+    val name: String? = null,
+    val description: String? = null
+)
+
+@Entity(
+    tableName = "environmental_samples",
+    foreignKeys = [
+        ForeignKey(
+            entity = JourneyEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["journeyId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index(value = ["journeyId", "timestampMs"])]
+)
+data class EnvironmentalSampleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val journeyId: Long,
+    val timestampMs: Long,
+    val temperatureCelsius: Double,
+    val source: String,
+    val sourceName: String?,
+    val measuredAtMs: Long,
+    val accuracy: Double? = null
+)
+
+@Entity(
+    tableName = "wearable_samples",
+    foreignKeys = [
+        ForeignKey(
+            entity = JourneyEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["journeyId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index(value = ["journeyId", "measuredAtMs"])]
+)
+data class WearableSampleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val journeyId: Long,
+    val kind: String,
+    val value: Double,
+    val unit: String,
+    val sourceName: String,
+    val measuredAtMs: Long,
+    val receivedAtMs: Long
+)

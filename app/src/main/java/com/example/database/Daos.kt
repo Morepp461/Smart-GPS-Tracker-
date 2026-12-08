@@ -96,3 +96,46 @@ interface JourneySegmentDao {
     @Query("UPDATE journey_segments SET endTimestampMs = :endMs WHERE journeyId = :journeyId AND endTimestampMs IS NULL")
     suspend fun closeOpenSegments(journeyId: Long, endMs: Long)
 }
+
+
+@Dao
+interface ImportedRouteDao {
+    @Query("SELECT * FROM imported_routes ORDER BY importedAtMs DESC")
+    fun observeAll(): Flow<List<ImportedRouteEntity>>
+
+    @Query("SELECT * FROM imported_routes WHERE id = :id")
+    suspend fun getById(id: Long): ImportedRouteEntity?
+
+    @Query("SELECT * FROM imported_route_points WHERE routeId = :routeId ORDER BY sequenceIndex ASC")
+    suspend fun getPoints(routeId: Long): List<ImportedRoutePointEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertRoute(route: ImportedRouteEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertPoints(points: List<ImportedRoutePointEntity>)
+
+    @Query("UPDATE imported_routes SET name = :name WHERE id = :routeId")
+    suspend fun rename(routeId: Long, name: String)
+
+    @Query("DELETE FROM imported_routes WHERE id = :routeId")
+    suspend fun delete(routeId: Long)
+}
+
+@Dao
+interface EnvironmentalSampleDao {
+    @Query("SELECT * FROM environmental_samples WHERE journeyId = :journeyId ORDER BY timestampMs ASC")
+    fun observeForJourney(journeyId: Long): Flow<List<EnvironmentalSampleEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(sample: EnvironmentalSampleEntity): Long
+}
+
+@Dao
+interface WearableSampleDao {
+    @Query("SELECT * FROM wearable_samples WHERE journeyId = :journeyId ORDER BY measuredAtMs ASC")
+    fun observeForJourney(journeyId: Long): Flow<List<WearableSampleEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(sample: WearableSampleEntity): Long
+}

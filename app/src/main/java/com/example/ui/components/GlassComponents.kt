@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.GpsNotFixed
 import androidx.compose.material.icons.filled.GpsOff
 import androidx.compose.material.icons.filled.Train
+import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -114,6 +115,7 @@ fun transportModeIcon(mode: TransportMode): ImageVector = when (mode) {
     TransportMode.CAR -> Icons.Filled.DirectionsCar
     TransportMode.BUS -> Icons.Filled.DirectionsBus
     TransportMode.TRAIN -> Icons.Filled.Train
+    TransportMode.HIKING -> Icons.Filled.Terrain
     TransportMode.OTHER -> Icons.Filled.Explore
 }
 

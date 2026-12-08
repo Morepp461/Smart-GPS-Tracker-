@@ -51,6 +51,13 @@ enum class TransportMode(
         minDisplacementMeters = 5.0,
         metValue = 1.3
     ),
+    HIKING(
+        labelResId = R.string.mode_hiking,
+        maxRealisticSpeedKmh = 18.0,
+        movingThresholdKmh = 1.0,
+        minDisplacementMeters = 2.5,
+        metValue = 6.0
+    ),
     TRAIN(
         labelResId = R.string.mode_train,
         maxRealisticSpeedKmh = 380.0,

@@ -13,7 +13,9 @@ data class JourneyDetails(
 class JourneyRepository(
     private val journeyDao: JourneyDao,
     private val sampleDao: LocationSampleDao,
-    private val segmentDao: JourneySegmentDao
+    private val segmentDao: JourneySegmentDao,
+    private val databaseEnvironmentalSampleDao: EnvironmentalSampleDao,
+    private val wearableSampleDao: WearableSampleDao
 ) {
     val completedJourneys: Flow<List<JourneyEntity>> = journeyDao.observeCompletedJourneys()
     val allJourneys: Flow<List<JourneyEntity>> = journeyDao.observeAllJourneys()
@@ -72,6 +74,12 @@ class JourneyRepository(
     }
 
     suspend fun insertSample(sample: LocationSampleEntity): Long = sampleDao.insert(sample)
+
+    suspend fun insertEnvironmentalSample(sample: EnvironmentalSampleEntity): Long =
+        databaseEnvironmentalSampleDao.insert(sample)
+
+    suspend fun insertWearableSample(sample: WearableSampleEntity): Long =
+        wearableSampleDao.insert(sample)
 
     suspend fun insertSamples(samples: List<LocationSampleEntity>) {
         if (samples.isNotEmpty()) sampleDao.insertAll(samples)

@@ -1133,3 +1133,70 @@ Kerjakan secara berurutan:
 Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menambah scope tanpa persetujuan, jangan membuat data palsu, dan jangan mengklaim pengujian yang belum dilakukan.
 
 **Tujuan akhir: Smart GPS Tracker yang benar-benar berfungsi sebagai GPS journey tracker Android, akurat sejauh data dan perangkat memungkinkan, stabil dalam batasan Android, menjaga privasi data perjalanan, dan memenuhi seluruh PRD.**
+
+
+---
+
+# 13. Feature expansion — Audio Ducking, Mountain Mode, GPX Import, Wearable Connect
+
+**Branch:** `feat/audio-ducking-mountain-gpx-wearables`  
+**Status:** IN PROGRESS — specification committed; audio-focus implementation started; full QA and remaining feature implementation pending.
+
+## 13.1 Approved behavior
+- [x] TTS must lower compatible music playback temporarily using Android transient ducking audio focus.
+- [x] Music must not be paused, stopped, or controlled through media-session commands.
+- [x] Persistent media volume must never be changed by the app.
+- [x] Mountain Mode includes temperature with explicit source and freshness metadata.
+- [x] Temperature must never use battery/device thermal values as outdoor ambient temperature.
+- [x] GPX import and offline route following are included.
+- [x] Wearable integration is optional; phone remains the authoritative tracking device.
+- [x] Existing offline-first and local-only journey storage requirements remain unchanged.
+
+## 13.2 Implementation progress
+- [x] Create feature branch from `main`.
+- [x] Add `docs/PRD-v2-feature-addendum.md` with detailed requirements, data rules, acceptance criteria, and delivery gates.
+- [x] Update `JourneyTtsManager` to request `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`, set speech audio attributes, use a flush queue, and abandon focus on completion/error/stop/shutdown.
+- [ ] Add automated tests for audio focus request/release and ensure no media pause/stop APIs are invoked.
+- [ ] Verify ducking behavior with multiple media players and Bluetooth audio routes on physical devices.
+- [ ] Implement Mountain Mode UI and activity-mode integration.
+- [ ] Implement filtered elevation gain/loss and vertical speed calculations with raw samples preserved.
+- [ ] Implement compass with sensor availability/calibration states.
+- [ ] Implement ambient temperature source resolution, weather estimate/cache, stale-data state, and explicit source labels.
+- [ ] Implement Room entities/DAOs/migrations for environmental samples, imported GPX routes/points, and wearable samples.
+- [ ] Implement GPX 1.0/1.1 secure import, validation, route preview, route library, and offline route following.
+- [ ] Implement route matching, configurable off-route threshold, hysteresis, and rate-limited alerts.
+- [ ] Implement Wear OS companion communication and supported live controls.
+- [ ] Evaluate Health Connect support and granular permissions for supported data types.
+- [ ] Add documented vendor adapters only where official APIs are available.
+- [ ] Add Indonesian/English strings and integrate new destinations/screens into navigation.
+- [ ] Add unit, database migration, instrumentation, and UI tests.
+- [ ] Run clean debug/release builds and CI.
+- [ ] Produce and install a release candidate on a physical Android device.
+- [ ] Complete device QA and update README/known limitations.
+
+## 13.3 Current validation status
+- Source inspection confirmed the existing app uses Kotlin, Jetpack Compose, Room v1, DataStore, Fused Location Provider, OSMDroid, and a single `JourneyTtsManager`.
+- Existing journey samples already store raw altitude and vertical accuracy, which can support elevation processing without overwriting source readings.
+- The repository currently declares only the main Android app module; a Wear OS companion module and its build configuration have not yet been added.
+- No build, automated test, emulator test, or physical-device test has been run for this feature branch yet.
+- Audio ducking is best-effort because playback apps and OEM audio policies may not honor ducking identically.
+- Do not mark this expansion DONE or the app production-ready until all acceptance criteria in `docs/PRD-v2-feature-addendum.md` are verified.
+
+
+### 13.4 Wearable compatibility decision — all brands
+- [x] Product direction: target broad, all-brand smartwatch compatibility through capability-based adapters; do not promise identical capabilities for every model.
+- [x] Define generic BLE/GATT as the first interoperability layer for documented standard services only.
+- [x] Define Health Connect as the cross-vendor historical/synced data layer, not a guaranteed live stream.
+- [x] Keep Wear OS Data Layer as the dedicated Wear OS live companion channel.
+- [x] Require official documented SDK/API for proprietary vendor-specific features; no reverse engineering or undocumented protocols.
+- [x] Add clear capability states: Live / Synced / File import / Unavailable.
+- [x] Preserve source, timestamp, units, freshness, and permission metadata.
+- [x] Keep phone GPS authoritative and local-first; do not add vendor cloud uploads without separate product/privacy approval.
+- [ ] Implement BLE scanner and GATT capability adapters with explicit runtime permissions.
+- [ ] Implement Health Connect adapter with granular permissions and source attribution.
+- [ ] Implement Wear OS companion module and Data Layer communication.
+- [ ] Assess vendor-specific adapters individually against official SDK availability, licensing, and privacy constraints.
+- [ ] Add a device compatibility matrix populated only from verified tests and documented capabilities.
+- [ ] Test against representative devices from different ecosystems; no universal compatibility claim until verified.
+
+**Important limitation:** "All brands" means broad compatibility wherever a documented standard or supported integration exists. Some watch models expose no third-party live sensor interface, use proprietary protocols, or require vendor partner access/cloud services. Those devices must be marked with their actual supported capabilities rather than falsely advertised as fully supported.

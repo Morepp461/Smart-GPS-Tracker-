@@ -67,6 +67,7 @@ import com.example.tracking.ActiveTrackingState
 import com.example.ui.components.GpsStatusBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.MetricStatTile
+import com.example.ui.components.MountainTelemetryCard
 import com.example.ui.components.TransportModeSelectorGrid
 import com.example.ui.components.transportModeIcon
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -534,6 +535,31 @@ fun HomeTrackingScreen(
                         value = Formatters.formatDurationHms(trackingState.manualPausedTimeMs),
                         modifier = Modifier.weight(1f)
                     )
+                }
+
+                if (trackingState.currentMode == TransportMode.HIKING) {
+                    MountainTelemetryCard(
+                        routePoints = trackingState.routePoints,
+                        currentAltitudeMeters = trackingState.currentAltitudeMeters,
+                        ambientTemperatureCelsius = trackingState.ambientTemperatureCelsius,
+                        ambientTemperatureTimestampMs = trackingState.ambientTemperatureTimestampMs,
+                        heartRateBpm = trackingState.heartRateBpm
+                    )
+                }
+
+                if (trackingState.routeFollowingName != null) {
+                    LiquidGlassCard(modifier = Modifier.fillMaxWidth(), accentBorder = trackingState.isOffRoute) {
+                        Text(stringResource(R.string.route_following_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(trackingState.routeFollowingName, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            if (trackingState.isOffRoute) stringResource(R.string.route_following_off_route, trackingState.distanceFromRouteMeters ?: 0.0)
+                            else stringResource(R.string.route_following_on_route),
+                            color = if (trackingState.isOffRoute) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                        )
+                        trackingState.routeProgressFraction?.let { progress ->
+                            Text(stringResource(R.string.route_following_progress, (progress * 100).toInt().coerceIn(0, 100)))
+                        }
+                    }
                 }
 
                 // Live Map

@@ -54,6 +54,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.example.ui.screens.GpxManagerScreen
+import com.example.ui.screens.WearableConnectScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeTrackingScreen
 import com.example.ui.screens.JourneyComparisonScreen
@@ -78,6 +80,12 @@ object StatisticsRoute
 
 @Serializable
 object SettingsRoute
+
+@Serializable
+object GpxManagerRoute
+
+@Serializable
+object WearableConnectRoute
 
 @Serializable
 data class JourneyDetailRoute(val journeyId: Long)
@@ -301,7 +309,33 @@ fun SmartGpsTrackerRoot(
                                     onTtsSpeakAvgSpeedChange = mainViewModel::setTtsSpeakAverageSpeed,
                                     onTtsSpeakOnPauseChange = mainViewModel::setTtsSpeakOnPause,
                                     onTestVoice = mainViewModel::testTtsVoice,
-                                    onDeleteAllData = mainViewModel::deleteAllData
+                                    onDeleteAllData = mainViewModel::deleteAllData,
+                                    onOpenGpxManager = { navController.navigate(GpxManagerRoute) },
+                                    onOpenWearables = { navController.navigate(WearableConnectRoute) }
+                                )
+                            }
+
+                            composable<GpxManagerRoute> {
+                                val app = LocalContext.current.applicationContext as SmartGpsApp
+                                GpxManagerScreen(
+                                    repository = app.gpxLibraryRepository,
+                                    onBack = { navController.popBackStack() },
+                                    onUseRoute = { routeId, thresholdMeters ->
+                                        mainViewModel.setRouteToFollow(routeId, thresholdMeters)
+                                        navController.navigate(HomeRoute) {
+                                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                            launchSingleTop = true
+                                        }
+                                    }
+                                )
+                            }
+
+                            composable<WearableConnectRoute> {
+                                val app = LocalContext.current.applicationContext as SmartGpsApp
+                                WearableConnectScreen(
+                                    monitor = app.wearableMonitor,
+                                    healthConnect = app.healthConnectAdapter,
+                                    onBack = { navController.popBackStack() }
                                 )
                             }
 

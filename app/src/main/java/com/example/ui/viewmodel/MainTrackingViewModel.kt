@@ -10,6 +10,7 @@ import com.example.model.GpsProfile
 import com.example.model.TransportMode
 import com.example.model.TtsLanguage
 import com.example.model.UserPreferences
+import com.example.gpx.GpxPoint
 import com.example.speech.TtsEngineStatus
 import com.example.tracking.ActiveTrackingState
 import com.example.tracking.InterruptedSessionInfo
@@ -40,6 +41,20 @@ class MainTrackingViewModel(application: Application) : AndroidViewModel(applica
             coordinator.checkForInterruptedSession()
         }
     }
+
+    fun setRouteToFollow(routeId: Long, thresholdMeters: Double = 60.0) {
+        viewModelScope.launch {
+            val details = app.gpxLibraryRepository.details(routeId) ?: return@launch
+            val segments = details.points.filter { it.pointType != "WAYPOINT" }.groupBy { it.segmentIndex }.toSortedMap().values.map { points ->
+                points.map { point ->
+                    GpxPoint(point.latitude, point.longitude, point.elevationMeters, point.timestampMs, point.name, point.description)
+                }
+            }
+            coordinator.setRouteToFollow(details.route.name, segments, thresholdMeters)
+        }
+    }
+
+    fun clearRouteToFollow() = coordinator.clearRouteToFollow()
 
     fun startJourney(title: String, mode: TransportMode, customModeName: String?) {
         coordinator.startNewJourney(title, mode, customModeName)

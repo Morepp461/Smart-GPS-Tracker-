@@ -2,11 +2,20 @@ package com.example.tracking
 
 import android.content.Context
 import android.content.Intent
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.database.JourneyEntity
 import com.example.database.JourneyRepository
 import com.example.database.LocationSampleEntity
+import com.example.database.EnvironmentalSampleEntity
+import com.example.database.WearableSampleEntity
+import com.example.gpx.GpxPoint
+import com.example.gpx.RouteMatcher
+import com.example.wearable.BleHeartRateMonitor
 import com.example.distance.DistanceCalculator
 import com.example.location.FusedLocationTracker
 import com.example.location.LocationValidator
@@ -38,7 +47,8 @@ class TrackingCoordinator(
     private val repository: JourneyRepository,
     private val settingsRepository: SettingsRepository,
     private val notificationManager: TrackingNotificationManager,
-    private val ttsManager: JourneyTtsManager
+    private val ttsManager: JourneyTtsManager,
+    private val wearableMonitor: BleHeartRateMonitor? = null
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
@@ -47,6 +57,43 @@ class TrackingCoordinator(
     private val locationValidator = LocationValidator()
     private val timer = JourneyTimer()
     private val autoPauseController = AutoPauseController()
+
+    private val sensorManager = appContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    private val ambientTemperatureSensor = sensorManager.getDefaultSensor(Sensor.TYPE_AMBIENT_TEMPERATURE)
+    private var ambientSensorRegistered = false
+    private var lastEnvironmentalPersistAtMs = 0L
+    private val ambientTemperatureListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val value = event.values.firstOrNull()?.toDouble() ?: return
+            if (!value.isFinite() || value !in -90.0..70.0) return
+            val current = _state.value
+            if (!current.isActive || current.currentMode != TransportMode.HIKING) return
+            val now = System.currentTimeMillis()
+            _state.value = current.copy(
+                ambientTemperatureCelsius = value,
+                ambientTemperatureTimestampMs = now
+            )
+            val journeyId = current.journeyId ?: return
+            if (now - lastEnvironmentalPersistAtMs >= 60_000L) {
+                lastEnvironmentalPersistAtMs = now
+                scope.launch {
+                    repository.insertEnvironmentalSample(
+                        EnvironmentalSampleEntity(
+                            journeyId = journeyId,
+                            timestampMs = now,
+                            temperatureCelsius = value,
+                            source = "PHONE_AMBIENT_SENSOR",
+                            sourceName = ambientTemperatureSensor?.name,
+                            measuredAtMs = now,
+                            accuracy = null
+                        )
+                    )
+                }
+            }
+        }
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+
 
     private var currentPreferences = UserPreferences()
     private var lastRawFix: RawGpsFix? = null
@@ -58,6 +105,11 @@ class TrackingCoordinator(
     private var lastPersistedSeconds: Long = 0L
     private var lastMinuteBucket: Long = 0L
     private var customName: String = ""
+    private var routeToFollow: List<List<GpxPoint>> = emptyList()
+    private var routeToFollowName: String? = null
+    private var offRouteThresholdMeters: Double = 60.0
+    private var offRouteConsecutiveSamples = 0
+    private var onRouteConsecutiveSamples = 0
 
     private val _state = MutableStateFlow(ActiveTrackingState())
     val state: StateFlow<ActiveTrackingState> = _state.asStateFlow()
@@ -66,6 +118,32 @@ class TrackingCoordinator(
     val interruptedSession: StateFlow<InterruptedSessionInfo?> = _interruptedSession.asStateFlow()
 
     init {
+        wearableMonitor?.let { monitor ->
+            scope.launch {
+                monitor.heartRateBpm.collect { bpm ->
+                    if (bpm != null) {
+                        val current = _state.value
+                        if (current.isActive) {
+                            val now = System.currentTimeMillis()
+                            _state.value = current.copy(heartRateBpm = bpm)
+                            current.journeyId?.let { journeyId ->
+                                repository.insertWearableSample(
+                                    WearableSampleEntity(
+                                        journeyId = journeyId,
+                                        kind = "HEART_RATE",
+                                        value = bpm.toDouble(),
+                                        unit = "bpm",
+                                        sourceName = monitor.connectedName.value ?: "Bluetooth LE wearable",
+                                        measuredAtMs = now,
+                                        receivedAtMs = now
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         scope.launch {
             settingsRepository.preferencesFlow.collect { prefs ->
                 val prevProfile = currentPreferences.gpsProfile
@@ -89,6 +167,23 @@ class TrackingCoordinator(
             journey = refreshed,
             validSamplesCount = validSamples.size
         )
+    }
+
+    fun setRouteToFollow(name: String?, segments: List<List<GpxPoint>>, thresholdMeters: Double = 60.0) {
+        routeToFollow = segments.filter { it.size >= 2 }
+        routeToFollowName = name?.takeIf { it.isNotBlank() }
+        offRouteThresholdMeters = thresholdMeters.coerceIn(15.0, 500.0)
+        offRouteConsecutiveSamples = 0
+        onRouteConsecutiveSamples = 0
+        _state.value = _state.value.copy(routeFollowingName = routeToFollowName, routeProgressFraction = if (routeToFollow.isNotEmpty()) 0.0 else null, distanceFromRouteMeters = null, isOffRoute = false)
+    }
+
+    fun clearRouteToFollow() {
+        routeToFollow = emptyList()
+        routeToFollowName = null
+        offRouteConsecutiveSamples = 0
+        onRouteConsecutiveSamples = 0
+        _state.value = _state.value.copy(routeFollowingName = null, routeProgressFraction = null, distanceFromRouteMeters = null, isOffRoute = false)
     }
 
     fun startNewJourney(
@@ -130,6 +225,7 @@ class TrackingCoordinator(
                     startTimeMs = nowMs
                 )
                 timer.startNew()
+                setMountainSensors(mode)
                 startForegroundTrackingService()
             }
         }
@@ -236,6 +332,7 @@ class TrackingCoordinator(
                     isLocationEnabled = locationTracker.isLocationEnabled(),
                     hasLocationPermission = locationTracker.hasLocationPermission()
                 )
+                setMountainSensors(latestMode)
                 startForegroundTrackingService()
             }
         }
@@ -337,8 +434,11 @@ class TrackingCoordinator(
                 }
                 _state.value = cur.copy(
                     currentMode = newMode,
-                    customModeName = cleanCustom
+                    customModeName = cleanCustom,
+                    ambientTemperatureCelsius = if (newMode == TransportMode.HIKING) cur.ambientTemperatureCelsius else null,
+                    ambientTemperatureTimestampMs = if (newMode == TransportMode.HIKING) cur.ambientTemperatureTimestampMs else null
                 )
+                setMountainSensors(newMode)
                 persistCurrentJourney(cur.status, null)
                 WidgetUpdater.refreshWidgets(appContext, _state.value)
             }
@@ -403,6 +503,7 @@ class TrackingCoordinator(
                     completedId = journeyId
                 }
                 settingsRepository.setActiveJourneyId(null)
+                setMountainSensors(null)
                 stopForegroundTrackingService()
                 _state.value = ActiveTrackingState()
                 WidgetUpdater.refreshWidgets(appContext, _state.value)
@@ -457,6 +558,20 @@ class TrackingCoordinator(
             )
             repository.insertSample(sampleEntity)
 
+            val routeMatch = if (validation.isValid && routeToFollow.isNotEmpty()) RouteMatcher.matchSegments(fix.latitude, fix.longitude, routeToFollow) else null
+            var routeOffRoute = cur.isOffRoute
+            if (routeMatch != null) {
+                if (routeMatch.nearestDistanceMeters > offRouteThresholdMeters) {
+                    offRouteConsecutiveSamples++
+                    onRouteConsecutiveSamples = 0
+                    if (offRouteConsecutiveSamples >= 3) routeOffRoute = true
+                } else if (routeMatch.nearestDistanceMeters < offRouteThresholdMeters * 0.65) {
+                    onRouteConsecutiveSamples++
+                    offRouteConsecutiveSamples = 0
+                    if (onRouteConsecutiveSamples >= 2) routeOffRoute = false
+                }
+            }
+            val routeDeviationStarted = !cur.isOffRoute && routeOffRoute
             val autoAction = autoPauseController.onSampleEvaluated(
                 currentStatus = cur.status,
                 isMovingSample = validation.isMovingSample,
@@ -540,6 +655,10 @@ class TrackingCoordinator(
                 averageSpeedTotalKmh = avgTotal,
                 maxSpeedKmh = newMaxSpeed,
                 currentAltitudeMeters = fix.altitudeMeters ?: cur.currentAltitudeMeters,
+                routeFollowingName = routeToFollowName,
+                routeProgressFraction = routeMatch?.progressFraction ?: cur.routeProgressFraction,
+                distanceFromRouteMeters = routeMatch?.nearestDistanceMeters ?: cur.distanceFromRouteMeters,
+                isOffRoute = routeOffRoute,
                 estimatedCaloriesKcal = calories,
                 validSampleCount = cur.validSampleCount + if (validation.isValid) 1 else 0,
                 rejectedSampleCount = cur.rejectedSampleCount + if (!validation.isValid) 1 else 0,
@@ -556,6 +675,9 @@ class TrackingCoordinator(
                 }
             )
 
+            if (routeDeviationStarted && routeMatch != null) {
+                ttsManager.announceRouteDeviation(routeMatch.nearestDistanceMeters, currentPreferences.ttsLanguage, currentPreferences.ttsEnabled)
+            }
             if (autoAction != AutoPauseAction.NONE) {
                 updateNotificationNow()
                 WidgetUpdater.refreshWidgets(appContext, _state.value)
@@ -674,6 +796,8 @@ class TrackingCoordinator(
         lastPersistedSeconds = 0L
         lastMinuteBucket = 0L
         customName = journeyName
+        offRouteConsecutiveSamples = 0
+        onRouteConsecutiveSamples = 0
 
         val locEnabled = locationTracker.isLocationEnabled()
         val hasPerm = locationTracker.hasLocationPermission()
@@ -688,6 +812,10 @@ class TrackingCoordinator(
             gpsStatus = if (locEnabled && hasPerm) GpsStatus.ACQUIRING else GpsStatus.UNAVAILABLE,
             isLocationEnabled = locEnabled,
             hasLocationPermission = hasPerm,
+            routeFollowingName = routeToFollowName,
+            routeProgressFraction = if (routeToFollow.isNotEmpty()) 0.0 else null,
+            distanceFromRouteMeters = null,
+            isOffRoute = false,
             errorMessageResId = when {
                 !hasPerm -> R.string.gps_permission_needed
                 !locEnabled -> R.string.gps_disabled_error
@@ -766,6 +894,21 @@ class TrackingCoordinator(
             currentSpeedKmh = cur.currentSpeedKmh,
             averageSpeedKmh = cur.averageSpeedMovingKmh
         )
+    }
+
+
+    private fun setMountainSensors(mode: TransportMode?) {
+        val shouldListen = mode == TransportMode.HIKING && ambientTemperatureSensor != null
+        if (shouldListen && !ambientSensorRegistered) {
+            ambientSensorRegistered = sensorManager.registerListener(
+                ambientTemperatureListener,
+                ambientTemperatureSensor,
+                SensorManager.SENSOR_DELAY_NORMAL
+            )
+        } else if (!shouldListen && ambientSensorRegistered) {
+            sensorManager.unregisterListener(ambientTemperatureListener)
+            ambientSensorRegistered = false
+        }
     }
 
     private fun startForegroundTrackingService() {

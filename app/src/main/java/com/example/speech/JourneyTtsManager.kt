@@ -1,7 +1,10 @@
 package com.example.speech
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -27,6 +30,13 @@ enum class TtsEngineStatus {
 class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListener {
 
     private var tts: TextToSpeech? = null
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val speechAudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { /* TTS owns only transient ducking focus. */ }
     private val isSpeakingAtom = AtomicBoolean(false)
     private var desiredLanguage: TtsLanguage = TtsLanguage.INDONESIAN
 
@@ -46,6 +56,7 @@ class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListe
             _engineStatus.value = TtsEngineStatus.ENGINE_UNAVAILABLE
             return
         }
+        runCatching { tts?.setAudioAttributes(speechAudioAttributes) }
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
                 isSpeakingAtom.set(true)
@@ -53,15 +64,23 @@ class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListe
 
             override fun onDone(utteranceId: String?) {
                 isSpeakingAtom.set(false)
+                abandonSpeechAudioFocus()
+            }
+
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                isSpeakingAtom.set(false)
+                abandonSpeechAudioFocus()
             }
 
             @Deprecated("Deprecated in API 21")
             override fun onError(utteranceId: String?) {
                 isSpeakingAtom.set(false)
+                abandonSpeechAudioFocus()
             }
 
             override fun onError(utteranceId: String?, errorCode: Int) {
                 isSpeakingAtom.set(false)
+                abandonSpeechAudioFocus()
             }
         })
         applyLanguage(desiredLanguage)
@@ -139,6 +158,7 @@ class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListe
         }
         engine.stop()
         isSpeakingAtom.set(false)
+        abandonSpeechAudioFocus()
         return speakSafely(sample)
     }
 
@@ -205,19 +225,76 @@ class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListe
         return parts.joinToString(" ")
     }
 
+
+    fun announceRouteDeviation(distanceMeters: Double, language: TtsLanguage, enabled: Boolean) {
+        if (!enabled || isPhoneCallActive()) return
+        val engine = tts ?: return
+        if (isSpeakingAtom.get() || engine.isSpeaking) return
+        applyLanguage(language)
+        if (_engineStatus.value != TtsEngineStatus.READY) return
+        val roundedMeters = distanceMeters.toInt().coerceAtLeast(0)
+        val message = if (language == TtsLanguage.INDONESIAN) {
+            "Anda mulai menyimpang dari rute sekitar $roundedMeters meter."
+        } else {
+            "You are about $roundedMeters meters away from the planned route."
+        }
+        speakSafely(message)
+    }
+
     private fun speakSafely(text: String): Boolean {
         val engine = tts ?: return false
+        if (!requestSpeechAudioFocus()) return false
+
         val params = Bundle()
         val utteranceId = UUID.randomUUID().toString()
         isSpeakingAtom.set(true)
         val res = runCatching {
-            engine.speak(text, TextToSpeech.QUEUE_ADD, params, utteranceId)
+            // QUEUE_FLUSH prevents stale announcements from accumulating.
+            engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
         }.getOrDefault(TextToSpeech.ERROR)
         if (res != TextToSpeech.SUCCESS) {
             isSpeakingAtom.set(false)
+            abandonSpeechAudioFocus()
             return false
         }
         return true
+    }
+
+    /**
+     * Requests transient ducking focus only. No media-session pause/stop command is sent,
+     * and the device's persistent media volume is never changed.
+     */
+    private fun requestSpeechAudioFocus(): Boolean {
+        val manager = audioManager ?: return false
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(speechAudioAttributes)
+                .setAcceptsDelayedFocusGain(false)
+                .setOnAudioFocusChangeListener(audioFocusListener)
+                .build()
+            audioFocusRequest = request
+            manager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        } else {
+            @Suppress("DEPRECATION")
+            manager.requestAudioFocus(
+                audioFocusListener,
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+            ) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        }
+    }
+
+    private fun abandonSpeechAudioFocus() {
+        val manager = audioManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            audioFocusRequest?.let { request ->
+                runCatching { manager.abandonAudioFocusRequest(request) }
+            }
+            audioFocusRequest = null
+        } else {
+            @Suppress("DEPRECATION")
+            runCatching { manager.abandonAudioFocus(audioFocusListener) }
+        }
     }
 
     private fun isPhoneCallActive(): Boolean {
@@ -231,10 +308,9 @@ class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListe
     }
 
     fun shutdown() {
-        runCatching {
-            tts?.stop()
-            tts?.shutdown()
-        }
+        runCatching { tts?.stop() }
+        abandonSpeechAudioFocus()
+        runCatching { tts?.shutdown() }
         tts = null
     }
 }

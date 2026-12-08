@@ -16,6 +16,7 @@
     <string name="mode_motorcycle">Motorcycle</string>
     <string name="mode_car">Car</string>
     <string name="mode_bus">Bus</string>
+    <string name="mode_hiking">Hiking</string>
     <string name="mode_train">Train</string>
     <string name="mode_other">Other / Custom</string>
     <string name="select_transport_mode">Select Transport Mode</string>
@@ -215,4 +216,27 @@
     <string name="widget_large_name">Smart GPS Dashboard</string>
     <string name="widget_large_desc">Displays stopwatch, distance, current speed, average speed, and quick launch.</string>
     <string name="widget_open">Open App</string>
+ 
+    <string name="mountain_title">Mountain Telemetry</string>
+    <string name="mountain_altitude">Current Altitude</string>
+    <string name="mountain_temperature">Ambient Temperature</string>
+    <string name="mountain_temp_unavailable">Unavailable</string>
+    <string name="mountain_gain">Elevation Gain</string>
+    <string name="mountain_loss">Elevation Loss</string>
+    <string name="mountain_compass">Compass</string>
+    <string name="mountain_vertical_speed">Vertical Speed</string>
+    <string name="mountain_temp_sensor_missing">No ambient temperature sensor is available on this phone. Battery temperature is never used as outdoor air temperature.</string>
+
+ 
+    <string name="mountain_temp_source_phone">Source: phone ambient temperature sensor</string>
+    <string name="mountain_heart_rate">Heart Rate</string>
+    <string name="mountain_wearable_status">Wearable Status</string>
+    <string name="mountain_wearable_live">Live data</string>
+    <string name="mountain_wearable_not_connected">Not connected</string>
+
+
+    <string name="route_following_title">GPX Route Following</string>
+    <string name="route_following_on_route">You are near the planned route</string>
+    <string name="route_following_off_route">About %1$.0f meters away from route</string>
+    <string name="route_following_progress">Route progress: %1$d%%</string>
 </resources>
