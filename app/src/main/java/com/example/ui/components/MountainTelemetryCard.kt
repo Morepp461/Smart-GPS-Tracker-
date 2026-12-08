@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,7 +22,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.gpx.GpxPoint
 import com.example.mountain.AltitudeSample
 import com.example.mountain.MountainMetrics
 import com.example.tracking.RoutePoint
@@ -33,23 +31,19 @@ import java.util.Locale
 fun MountainTelemetryCard(
     routePoints: List<RoutePoint>,
     currentAltitudeMeters: Double?,
+    ambientTemperatureCelsius: Double?,
+    ambientTemperatureTimestampMs: Long?,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val sensorManager = remember(context) { context.getSystemService(Context.SENSOR_SERVICE) as SensorManager }
-    var ambientTemperature by remember { mutableStateOf<Float?>(null) }
     var headingDegrees by remember { mutableStateOf<Float?>(null) }
-    val ambientSensor = remember(sensorManager) { sensorManager.getDefaultSensor(Sensor.TYPE_AMBIENT_TEMPERATURE) }
     val rotationSensor = remember(sensorManager) { sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) }
 
     DisposableEffect(sensorManager, ambientSensor, rotationSensor) {
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 when (event.sensor.type) {
-                    Sensor.TYPE_AMBIENT_TEMPERATURE -> {
-                        val value = event.values.firstOrNull()
-                        ambientTemperature = value?.takeIf { it.isFinite() && it in -90f..70f }
-                    }
                     Sensor.TYPE_ROTATION_VECTOR -> {
                         val matrix = FloatArray(9)
                         val orientation = FloatArray(3)
@@ -61,11 +55,11 @@ fun MountainTelemetryCard(
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
-        ambientSensor?.let { sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_NORMAL) }
         rotationSensor?.let { sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
         onDispose { sensorManager.unregisterListener(listener) }
     }
 
+    val temperatureFresh = ambientTemperatureTimestampMs?.let { System.currentTimeMillis() - it <= 30 * 60 * 1000L } == true
     val elevation = remember(routePoints) {
         MountainMetrics.summarize(
             routePoints.map { point ->
@@ -87,7 +81,7 @@ fun MountainTelemetryCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.mountain_temperature), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    ambientTemperature?.let { String.format(Locale.getDefault(), "%.1f °C", it) }
+                    ambientTemperatureCelsius?.takeIf { temperatureFresh }?.let { String.format(Locale.getDefault(), "%.1f °C", it) }
                         ?: stringResource(R.string.mountain_temp_unavailable),
                     style = MaterialTheme.typography.titleLarge
                 )
@@ -120,7 +114,7 @@ fun MountainTelemetryCard(
                 )
             }
         }
-        if (ambientSensor == null) {
+        if (ambientTemperatureCelsius == null) {
             Text(
                 stringResource(R.string.mountain_temp_sensor_missing),
                 style = MaterialTheme.typography.bodySmall,
