@@ -1181,3 +1181,22 @@ Jaga agar implementasi tetap sesuai PRD. Jangan mengurangi fitur, jangan menamba
 - No build, automated test, emulator test, or physical-device test has been run for this feature branch yet.
 - Audio ducking is best-effort because playback apps and OEM audio policies may not honor ducking identically.
 - Do not mark this expansion DONE or the app production-ready until all acceptance criteria in `docs/PRD-v2-feature-addendum.md` are verified.
+
+
+### 13.4 Wearable compatibility decision — all brands
+- [x] Product direction: target broad, all-brand smartwatch compatibility through capability-based adapters; do not promise identical capabilities for every model.
+- [x] Define generic BLE/GATT as the first interoperability layer for documented standard services only.
+- [x] Define Health Connect as the cross-vendor historical/synced data layer, not a guaranteed live stream.
+- [x] Keep Wear OS Data Layer as the dedicated Wear OS live companion channel.
+- [x] Require official documented SDK/API for proprietary vendor-specific features; no reverse engineering or undocumented protocols.
+- [x] Add clear capability states: Live / Synced / File import / Unavailable.
+- [x] Preserve source, timestamp, units, freshness, and permission metadata.
+- [x] Keep phone GPS authoritative and local-first; do not add vendor cloud uploads without separate product/privacy approval.
+- [ ] Implement BLE scanner and GATT capability adapters with explicit runtime permissions.
+- [ ] Implement Health Connect adapter with granular permissions and source attribution.
+- [ ] Implement Wear OS companion module and Data Layer communication.
+- [ ] Assess vendor-specific adapters individually against official SDK availability, licensing, and privacy constraints.
+- [ ] Add a device compatibility matrix populated only from verified tests and documented capabilities.
+- [ ] Test against representative devices from different ecosystems; no universal compatibility claim until verified.
+
+**Important limitation:** "All brands" means broad compatibility wherever a documented standard or supported integration exists. Some watch models expose no third-party live sensor interface, use proprietary protocols, or require vendor partner access/cloud services. Those devices must be marked with their actual supported capabilities rather than falsely advertised as fully supported.
