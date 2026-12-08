@@ -55,6 +55,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.ui.screens.GpxManagerScreen
+import com.example.ui.screens.WearableConnectScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeTrackingScreen
 import com.example.ui.screens.JourneyComparisonScreen
@@ -82,6 +83,9 @@ object SettingsRoute
 
 @Serializable
 object GpxManagerRoute
+
+@Serializable
+object WearableConnectRoute
 
 @Serializable
 data class JourneyDetailRoute(val journeyId: Long)
@@ -306,7 +310,8 @@ fun SmartGpsTrackerRoot(
                                     onTtsSpeakOnPauseChange = mainViewModel::setTtsSpeakOnPause,
                                     onTestVoice = mainViewModel::testTtsVoice,
                                     onDeleteAllData = mainViewModel::deleteAllData,
-                                    onOpenGpxManager = { navController.navigate(GpxManagerRoute) }
+                                    onOpenGpxManager = { navController.navigate(GpxManagerRoute) },
+                                    onOpenWearables = { navController.navigate(WearableConnectRoute) }
                                 )
                             }
 
@@ -314,6 +319,14 @@ fun SmartGpsTrackerRoot(
                                 val app = LocalContext.current.applicationContext as SmartGpsApp
                                 GpxManagerScreen(
                                     repository = app.gpxLibraryRepository,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+
+                            composable<WearableConnectRoute> {
+                                val app = LocalContext.current.applicationContext as SmartGpsApp
+                                WearableConnectScreen(
+                                    monitor = app.wearableMonitor,
                                     onBack = { navController.popBackStack() }
                                 )
                             }
