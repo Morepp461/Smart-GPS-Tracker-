@@ -67,6 +67,7 @@ import com.example.tracking.ActiveTrackingState
 import com.example.ui.components.GpsStatusBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.MetricStatTile
+import com.example.ui.components.MountainTelemetryCard
 import com.example.ui.components.TransportModeSelectorGrid
 import com.example.ui.components.transportModeIcon
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -533,6 +534,13 @@ fun HomeTrackingScreen(
                         label = stringResource(R.string.metric_paused_time),
                         value = Formatters.formatDurationHms(trackingState.manualPausedTimeMs),
                         modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (trackingState.currentMode == TransportMode.HIKING) {
+                    MountainTelemetryCard(
+                        routePoints = trackingState.routePoints,
+                        currentAltitudeMeters = trackingState.currentAltitudeMeters
                     )
                 }
 
