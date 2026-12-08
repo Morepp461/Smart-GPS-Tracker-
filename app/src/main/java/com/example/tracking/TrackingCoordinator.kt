@@ -2,11 +2,16 @@ package com.example.tracking
 
 import android.content.Context
 import android.content.Intent
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.database.JourneyEntity
 import com.example.database.JourneyRepository
 import com.example.database.LocationSampleEntity
+import com.example.database.EnvironmentalSampleEntity
 import com.example.distance.DistanceCalculator
 import com.example.location.FusedLocationTracker
 import com.example.location.LocationValidator
@@ -47,6 +52,43 @@ class TrackingCoordinator(
     private val locationValidator = LocationValidator()
     private val timer = JourneyTimer()
     private val autoPauseController = AutoPauseController()
+
+    private val sensorManager = appContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    private val ambientTemperatureSensor = sensorManager.getDefaultSensor(Sensor.TYPE_AMBIENT_TEMPERATURE)
+    private var ambientSensorRegistered = false
+    private var lastEnvironmentalPersistAtMs = 0L
+    private val ambientTemperatureListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val value = event.values.firstOrNull()?.toDouble() ?: return
+            if (!value.isFinite() || value !in -90.0..70.0) return
+            val current = _state.value
+            if (!current.isActive || current.currentMode != TransportMode.HIKING) return
+            val now = System.currentTimeMillis()
+            _state.value = current.copy(
+                ambientTemperatureCelsius = value,
+                ambientTemperatureTimestampMs = now
+            )
+            val journeyId = current.journeyId ?: return
+            if (now - lastEnvironmentalPersistAtMs >= 60_000L) {
+                lastEnvironmentalPersistAtMs = now
+                scope.launch {
+                    repository.insertEnvironmentalSample(
+                        EnvironmentalSampleEntity(
+                            journeyId = journeyId,
+                            timestampMs = now,
+                            temperatureCelsius = value,
+                            source = "PHONE_AMBIENT_SENSOR",
+                            sourceName = ambientTemperatureSensor?.name,
+                            measuredAtMs = now,
+                            accuracy = null
+                        )
+                    )
+                }
+            }
+        }
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+
 
     private var currentPreferences = UserPreferences()
     private var lastRawFix: RawGpsFix? = null
@@ -130,6 +172,7 @@ class TrackingCoordinator(
                     startTimeMs = nowMs
                 )
                 timer.startNew()
+                setMountainSensors(mode)
                 startForegroundTrackingService()
             }
         }
@@ -236,6 +279,7 @@ class TrackingCoordinator(
                     isLocationEnabled = locationTracker.isLocationEnabled(),
                     hasLocationPermission = locationTracker.hasLocationPermission()
                 )
+                setMountainSensors(latestMode)
                 startForegroundTrackingService()
             }
         }
@@ -337,8 +381,11 @@ class TrackingCoordinator(
                 }
                 _state.value = cur.copy(
                     currentMode = newMode,
-                    customModeName = cleanCustom
+                    customModeName = cleanCustom,
+                    ambientTemperatureCelsius = if (newMode == TransportMode.HIKING) cur.ambientTemperatureCelsius else null,
+                    ambientTemperatureTimestampMs = if (newMode == TransportMode.HIKING) cur.ambientTemperatureTimestampMs else null
                 )
+                setMountainSensors(newMode)
                 persistCurrentJourney(cur.status, null)
                 WidgetUpdater.refreshWidgets(appContext, _state.value)
             }
@@ -403,6 +450,7 @@ class TrackingCoordinator(
                     completedId = journeyId
                 }
                 settingsRepository.setActiveJourneyId(null)
+                setMountainSensors(null)
                 stopForegroundTrackingService()
                 _state.value = ActiveTrackingState()
                 WidgetUpdater.refreshWidgets(appContext, _state.value)
@@ -766,6 +814,21 @@ class TrackingCoordinator(
             currentSpeedKmh = cur.currentSpeedKmh,
             averageSpeedKmh = cur.averageSpeedMovingKmh
         )
+    }
+
+
+    private fun setMountainSensors(mode: TransportMode?) {
+        val shouldListen = mode == TransportMode.HIKING && ambientTemperatureSensor != null
+        if (shouldListen && !ambientSensorRegistered) {
+            ambientSensorRegistered = sensorManager.registerListener(
+                ambientTemperatureListener,
+                ambientTemperatureSensor,
+                SensorManager.SENSOR_DELAY_NORMAL
+            )
+        } else if (!shouldListen && ambientSensorRegistered) {
+            sensorManager.unregisterListener(ambientTemperatureListener)
+            ambientSensorRegistered = false
+        }
     }
 
     private fun startForegroundTrackingService() {
