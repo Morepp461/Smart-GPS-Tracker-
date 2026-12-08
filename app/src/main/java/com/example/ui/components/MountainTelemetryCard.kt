@@ -40,7 +40,7 @@ fun MountainTelemetryCard(
     var headingDegrees by remember { mutableStateOf<Float?>(null) }
     val rotationSensor = remember(sensorManager) { sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) }
 
-    DisposableEffect(sensorManager, ambientSensor, rotationSensor) {
+    DisposableEffect(sensorManager, rotationSensor) {
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 when (event.sensor.type) {
