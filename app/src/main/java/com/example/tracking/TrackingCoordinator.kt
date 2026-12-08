@@ -12,6 +12,8 @@ import com.example.database.JourneyEntity
 import com.example.database.JourneyRepository
 import com.example.database.LocationSampleEntity
 import com.example.database.EnvironmentalSampleEntity
+import com.example.database.WearableSampleEntity
+import com.example.wearable.BleHeartRateMonitor
 import com.example.distance.DistanceCalculator
 import com.example.location.FusedLocationTracker
 import com.example.location.LocationValidator
@@ -43,7 +45,8 @@ class TrackingCoordinator(
     private val repository: JourneyRepository,
     private val settingsRepository: SettingsRepository,
     private val notificationManager: TrackingNotificationManager,
-    private val ttsManager: JourneyTtsManager
+    private val ttsManager: JourneyTtsManager,
+    private val wearableMonitor: BleHeartRateMonitor? = null
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
@@ -108,6 +111,32 @@ class TrackingCoordinator(
     val interruptedSession: StateFlow<InterruptedSessionInfo?> = _interruptedSession.asStateFlow()
 
     init {
+        wearableMonitor?.let { monitor ->
+            scope.launch {
+                monitor.heartRateBpm.collect { bpm ->
+                    if (bpm != null) {
+                        val current = _state.value
+                        if (current.isActive) {
+                            val now = System.currentTimeMillis()
+                            _state.value = current.copy(heartRateBpm = bpm)
+                            current.journeyId?.let { journeyId ->
+                                repository.insertWearableSample(
+                                    WearableSampleEntity(
+                                        journeyId = journeyId,
+                                        kind = "HEART_RATE",
+                                        value = bpm.toDouble(),
+                                        unit = "bpm",
+                                        sourceName = monitor.connectedName.value ?: "Bluetooth LE wearable",
+                                        measuredAtMs = now,
+                                        receivedAtMs = now
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         scope.launch {
             settingsRepository.preferencesFlow.collect { prefs ->
                 val prevProfile = currentPreferences.gpsProfile
