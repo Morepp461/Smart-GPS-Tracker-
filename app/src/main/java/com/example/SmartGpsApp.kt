@@ -43,7 +43,8 @@ class SmartGpsApp : Application() {
             database.journeyDao(),
             database.locationSampleDao(),
             database.journeySegmentDao(),
-            database.environmentalSampleDao()
+            database.environmentalSampleDao(),
+            database.wearableSampleDao()
         )
         settingsRepository = SettingsRepository(this)
         notificationManager = TrackingNotificationManager(this)
