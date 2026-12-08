@@ -52,7 +52,7 @@ import kotlinx.coroutines.withContext
 fun GpxManagerScreen(
     repository: GpxLibraryRepository,
     onBack: () -> Unit,
-    onUseRoute: (Long) -> Unit,
+    onUseRoute: (Long, Double) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val routes by repository.routes.collectAsState(initial = emptyList())
@@ -64,6 +64,7 @@ fun GpxManagerScreen(
     var importing by remember { mutableStateOf(false) }
     var renameId by remember { mutableStateOf<Long?>(null) }
     var renameText by remember { mutableStateOf("") }
+    var offRouteThresholdText by remember { mutableStateOf("60") }
 
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -159,7 +160,20 @@ fun GpxManagerScreen(
                 Text("Distance: ${"%.2f".format(details.route.routeDistanceMeters / 1000.0)} km")
                 Text("Elevation data: ${if (details.route.hasElevation) "Available" else "Not provided by GPX"}")
                 Text("Waypoints: ${details.points.count { it.pointType == "WAYPOINT" }}")
-                OutlinedButton(onClick = { onUseRoute(details.route.id) }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = offRouteThresholdText,
+                    onValueChange = { value -> if (value.all(Char::isDigit) && value.length <= 3) offRouteThresholdText = value },
+                    label = { Text("Off-route alert threshold (meters)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedButton(
+                    onClick = {
+                        val threshold = offRouteThresholdText.toDoubleOrNull()?.coerceIn(15.0, 500.0) ?: 60.0
+                        onUseRoute(details.route.id, threshold)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text("Use this route for tracking")
                 }
                 RouteMapView(
