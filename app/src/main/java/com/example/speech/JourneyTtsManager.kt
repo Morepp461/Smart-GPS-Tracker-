@@ -67,6 +67,11 @@ class JourneyTtsManager(private val context: Context) : TextToSpeech.OnInitListe
                 abandonSpeechAudioFocus()
             }
 
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                isSpeakingAtom.set(false)
+                abandonSpeechAudioFocus()
+            }
+
             @Deprecated("Deprecated in API 21")
             override fun onError(utteranceId: String?) {
                 isSpeakingAtom.set(false)
