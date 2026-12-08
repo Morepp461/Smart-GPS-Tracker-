@@ -227,4 +227,11 @@
     <string name="mountain_vertical_speed">Vertical Speed</string>
     <string name="mountain_temp_sensor_missing">No ambient temperature sensor is available on this phone. Battery temperature is never used as outdoor air temperature.</string>
 
+ 
+    <string name="mountain_temp_source_phone">Source: phone ambient temperature sensor</string>
+    <string name="mountain_heart_rate">Heart Rate</string>
+    <string name="mountain_wearable_status">Wearable Status</string>
+    <string name="mountain_wearable_live">Live data</string>
+    <string name="mountain_wearable_not_connected">Not connected</string>
+
 </resources>
