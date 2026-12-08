@@ -36,8 +36,11 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
+      - name: Install required Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
       - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses || true
+        run: yes | sdkmanager --licenses
 
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
