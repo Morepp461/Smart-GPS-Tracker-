@@ -16,7 +16,7 @@
     <string name="mode_motorcycle">Sepeda Motor</string>
     <string name="mode_car">Mobil</string>
     <string name="mode_bus">Bus</string>
-    <string name="mode_hiking">Hiking</string>
+    <string name="mode_hiking">Mendaki</string>
     <string name="mode_train">Kereta</string>
     <string name="mode_other">Lainnya / Kustom</string>
     <string name="select_transport_mode">Pilih Moda Transportasi</string>
