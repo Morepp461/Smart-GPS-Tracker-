@@ -319,7 +319,14 @@ fun SmartGpsTrackerRoot(
                                 val app = LocalContext.current.applicationContext as SmartGpsApp
                                 GpxManagerScreen(
                                     repository = app.gpxLibraryRepository,
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { navController.popBackStack() },
+                                    onUseRoute = { routeId ->
+                                        mainViewModel.setRouteToFollow(routeId)
+                                        navController.navigate(HomeRoute) {
+                                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                            launchSingleTop = true
+                                        }
+                                    }
                                 )
                             }
 
