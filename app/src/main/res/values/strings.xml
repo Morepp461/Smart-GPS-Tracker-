@@ -234,4 +234,9 @@
     <string name="mountain_wearable_live">Live data</string>
     <string name="mountain_wearable_not_connected">Not connected</string>
 
+
+    <string name="route_following_title">GPX Route Following</string>
+    <string name="route_following_on_route">You are near the planned route</string>
+    <string name="route_following_off_route">About %.0f meters away from route</string>
+    <string name="route_following_progress">Route progress: %1$d%%</string>
 </resources>
