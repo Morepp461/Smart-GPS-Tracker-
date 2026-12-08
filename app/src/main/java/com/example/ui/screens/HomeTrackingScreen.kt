@@ -540,7 +540,9 @@ fun HomeTrackingScreen(
                 if (trackingState.currentMode == TransportMode.HIKING) {
                     MountainTelemetryCard(
                         routePoints = trackingState.routePoints,
-                        currentAltitudeMeters = trackingState.currentAltitudeMeters
+                        currentAltitudeMeters = trackingState.currentAltitudeMeters,
+                        ambientTemperatureCelsius = trackingState.ambientTemperatureCelsius,
+                        ambientTemperatureTimestampMs = trackingState.ambientTemperatureTimestampMs
                     )
                 }
 
