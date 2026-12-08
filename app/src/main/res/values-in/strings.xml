@@ -216,4 +216,15 @@
     <string name="widget_large_name">Smart GPS Dasbor</string>
     <string name="widget_large_desc">Menampilkan stopwatch, jarak, kecepatan saat ini, rata-rata, dan akses cepat.</string>
     <string name="widget_open">Buka Aplikasi</string>
+
+    <string name="mountain_title">Telemetri Pendakian</string>
+    <string name="mountain_altitude">Ketinggian Saat Ini</string>
+    <string name="mountain_temperature">Suhu Udara</string>
+    <string name="mountain_temp_unavailable">Tidak tersedia</string>
+    <string name="mountain_gain">Total Tanjakan</string>
+    <string name="mountain_loss">Total Turunan</string>
+    <string name="mountain_compass">Kompas</string>
+    <string name="mountain_vertical_speed">Laju Vertikal</string>
+    <string name="mountain_temp_sensor_missing">Sensor suhu lingkungan tidak tersedia di ponsel ini. Suhu baterai tidak digunakan sebagai suhu udara.</string>
+
 </resources>
