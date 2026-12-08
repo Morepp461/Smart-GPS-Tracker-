@@ -54,6 +54,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.example.ui.screens.GpxManagerScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeTrackingScreen
 import com.example.ui.screens.JourneyComparisonScreen
@@ -78,6 +79,9 @@ object StatisticsRoute
 
 @Serializable
 object SettingsRoute
+
+@Serializable
+object GpxManagerRoute
 
 @Serializable
 data class JourneyDetailRoute(val journeyId: Long)
@@ -301,7 +305,16 @@ fun SmartGpsTrackerRoot(
                                     onTtsSpeakAvgSpeedChange = mainViewModel::setTtsSpeakAverageSpeed,
                                     onTtsSpeakOnPauseChange = mainViewModel::setTtsSpeakOnPause,
                                     onTestVoice = mainViewModel::testTtsVoice,
-                                    onDeleteAllData = mainViewModel::deleteAllData
+                                    onDeleteAllData = mainViewModel::deleteAllData,
+                                    onOpenGpxManager = { navController.navigate(GpxManagerRoute) }
+                                )
+                            }
+
+                            composable<GpxManagerRoute> {
+                                val app = LocalContext.current.applicationContext as SmartGpsApp
+                                GpxManagerScreen(
+                                    repository = app.gpxLibraryRepository,
+                                    onBack = { navController.popBackStack() }
                                 )
                             }
 
