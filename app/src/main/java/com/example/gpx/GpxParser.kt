@@ -3,6 +3,7 @@ package com.example.gpx
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 import java.io.InputStream
+import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.format.DateTimeParseException
 
@@ -15,8 +16,17 @@ class GpxParser(
     private val maxBytes: Long = 40L * 1024L * 1024L
 ) {
     fun parse(input: InputStream): GpxDocument {
-        val bytes = input.readNBytes((maxBytes + 1).toInt())
-        require(bytes.size.toLong() <= maxBytes) { "GPX file exceeds the 40 MB import limit." }
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var total = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            total += read
+            require(total <= maxBytes) { "GPX file exceeds the 40 MB import limit." }
+            output.write(buffer, 0, read)
+        }
+        val bytes = output.toByteArray()
 
         val factory = XmlPullParserFactory.newInstance()
         factory.isNamespaceAware = true
@@ -58,6 +68,7 @@ class GpxParser(
         var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
             when (event) {
+                XmlPullParser.DOCDECL -> error("GPX document types and external entities are not allowed.")
                 XmlPullParser.START_TAG -> {
                     val tag = parser.name.substringAfter(':')
                     when (tag) {
