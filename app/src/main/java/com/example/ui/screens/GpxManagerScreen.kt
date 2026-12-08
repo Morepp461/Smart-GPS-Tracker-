@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +52,7 @@ import kotlinx.coroutines.withContext
 fun GpxManagerScreen(
     repository: GpxLibraryRepository,
     onBack: () -> Unit,
+    onUseRoute: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val routes by repository.routes.collectAsState(initial = emptyList())
@@ -156,6 +158,9 @@ fun GpxManagerScreen(
                 Text(details.route.name, style = MaterialTheme.typography.titleLarge)
                 Text("Distance: ${"%.2f".format(details.route.routeDistanceMeters / 1000.0)} km")
                 Text("Elevation data: ${if (details.route.hasElevation) "Available" else "Not provided by GPX"}")
+                OutlinedButton(onClick = { onUseRoute(details.route.id) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Use this route for tracking")
+                }
                 RouteMapView(
                     points = details.points.map {
                         RoutePoint(
