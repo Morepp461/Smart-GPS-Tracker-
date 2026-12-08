@@ -33,6 +33,7 @@ fun MountainTelemetryCard(
     currentAltitudeMeters: Double?,
     ambientTemperatureCelsius: Double?,
     ambientTemperatureTimestampMs: Long?,
+    heartRateBpm: Int?,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -111,6 +112,29 @@ fun MountainTelemetryCard(
                     elevation.verticalSpeedMetersPerHour?.let { String.format(Locale.getDefault(), "%.0f m/h", it) }
                         ?: stringResource(R.string.unavailable),
                     style = MaterialTheme.typography.titleMedium
+                )
+            }
+        }
+        if (ambientTemperatureCelsius != null && temperatureFresh) {
+            Text(
+                stringResource(R.string.mountain_temp_source_phone),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.mountain_heart_rate), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    heartRateBpm?.let { "$it bpm" } ?: stringResource(R.string.unavailable),
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.mountain_wearable_status), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    if (heartRateBpm != null) stringResource(R.string.mountain_wearable_live) else stringResource(R.string.mountain_wearable_not_connected),
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
         }
