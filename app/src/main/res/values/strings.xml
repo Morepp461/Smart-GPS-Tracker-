@@ -216,4 +216,15 @@
     <string name="widget_large_name">Smart GPS Dashboard</string>
     <string name="widget_large_desc">Displays stopwatch, distance, current speed, average speed, and quick launch.</string>
     <string name="widget_open">Open App</string>
+ 
+    <string name="mountain_title">Mountain Telemetry</string>
+    <string name="mountain_altitude">Current Altitude</string>
+    <string name="mountain_temperature">Ambient Temperature</string>
+    <string name="mountain_temp_unavailable">Unavailable</string>
+    <string name="mountain_gain">Elevation Gain</string>
+    <string name="mountain_loss">Elevation Loss</string>
+    <string name="mountain_compass">Compass</string>
+    <string name="mountain_vertical_speed">Vertical Speed</string>
+    <string name="mountain_temp_sensor_missing">No ambient temperature sensor is available on this phone. Battery temperature is never used as outdoor air temperature.</string>
+
 </resources>
