@@ -43,6 +43,35 @@ object RouteMatcher {
         return RouteMatch(bestDistance, bestProgress.coerceIn(0.0, 1.0), bestIndex)
     }
 
+
+    /** Matches independent GPX track segments without inventing a line across segment gaps. */
+    fun matchSegments(
+        latitude: Double,
+        longitude: Double,
+        segments: List<List<GpxPoint>>
+    ): RouteMatch? {
+        val usable = segments.filter { it.size >= 2 }
+        if (usable.isEmpty()) return null
+        val lengths = usable.map { segment ->
+            segment.zipWithNext().sumOf { (a, b) -> distance(a, b) }
+        }
+        val totalLength = lengths.sum().takeIf { it > 0.0 } ?: return null
+        var precedingLength = 0.0
+        var best: RouteMatch? = null
+        usable.forEachIndexed { index, segment ->
+            val local = match(latitude, longitude, segment)
+            if (local != null && (best == null || local.nearestDistanceMeters < best!!.nearestDistanceMeters)) {
+                best = RouteMatch(
+                    nearestDistanceMeters = local.nearestDistanceMeters,
+                    progressFraction = ((precedingLength + local.progressFraction * lengths[index]) / totalLength).coerceIn(0.0, 1.0),
+                    nearestSegmentIndex = index
+                )
+            }
+            precedingLength += lengths[index]
+        }
+        return best
+    }
+
     fun distance(a: GpxPoint, b: GpxPoint): Double {
         val lat1 = Math.toRadians(a.latitude)
         val lat2 = Math.toRadians(b.latitude)
