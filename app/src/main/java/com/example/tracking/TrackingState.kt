@@ -33,6 +33,8 @@ data class ActiveTrackingState(
     val averageSpeedTotalKmh: Double = 0.0,
     val maxSpeedKmh: Double = 0.0,
     val currentAltitudeMeters: Double? = null,
+    val ambientTemperatureCelsius: Double? = null,
+    val ambientTemperatureTimestampMs: Long? = null,
     val estimatedCaloriesKcal: Double = 0.0,
     val validSampleCount: Int = 0,
     val rejectedSampleCount: Int = 0,
