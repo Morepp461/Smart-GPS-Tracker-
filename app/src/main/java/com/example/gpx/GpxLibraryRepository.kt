@@ -46,7 +46,7 @@ class GpxLibraryRepository(
         val document = parser.parse(bytes.inputStream())
         val routeSegments = buildSegments(document)
         val allPoints = routeSegments.flatMap { it.second }
-        val routeDistance = routeSegments.sumOf { (_, points) ->
+        val routeDistance = routeSegments.filter { it.first != "WAYPOINT" }.sumOf { (_, points) ->
             points.zipWithNext().sumOf { (a, b) -> RouteMatcher.distance(a, b) }
         }
         val hasElevation = allPoints.any { it.elevationMeters != null }
@@ -125,7 +125,7 @@ class GpxLibraryRepository(
                 if (segment.points.isNotEmpty()) add("TRACK" to segment.points)
             }
         }
-        if (isEmpty() && document.waypoints.isNotEmpty()) add("WAYPOINT" to document.waypoints)
+        if (document.waypoints.isNotEmpty()) add("WAYPOINT" to document.waypoints)
     }
 
     private fun resolveDisplayName(uri: Uri): String {
