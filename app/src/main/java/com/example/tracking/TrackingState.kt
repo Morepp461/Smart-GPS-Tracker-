@@ -35,6 +35,7 @@ data class ActiveTrackingState(
     val currentAltitudeMeters: Double? = null,
     val ambientTemperatureCelsius: Double? = null,
     val ambientTemperatureTimestampMs: Long? = null,
+    val heartRateBpm: Int? = null,
     val estimatedCaloriesKcal: Double = 0.0,
     val validSampleCount: Int = 0,
     val rejectedSampleCount: Int = 0,
