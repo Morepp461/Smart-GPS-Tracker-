@@ -547,6 +547,21 @@ fun HomeTrackingScreen(
                     )
                 }
 
+                if (trackingState.routeFollowingName != null) {
+                    LiquidGlassCard(modifier = Modifier.fillMaxWidth(), accentBorder = trackingState.isOffRoute) {
+                        Text(stringResource(R.string.route_following_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(trackingState.routeFollowingName, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            if (trackingState.isOffRoute) stringResource(R.string.route_following_off_route, trackingState.distanceFromRouteMeters ?: 0.0)
+                            else stringResource(R.string.route_following_on_route),
+                            color = if (trackingState.isOffRoute) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                        )
+                        trackingState.routeProgressFraction?.let { progress ->
+                            Text(stringResource(R.string.route_following_progress, (progress * 100).toInt().coerceIn(0, 100)))
+                        }
+                    }
+                }
+
                 // Live Map
                 RouteMapView(
                     points = trackingState.routePoints,
