@@ -320,8 +320,8 @@ fun SmartGpsTrackerRoot(
                                 GpxManagerScreen(
                                     repository = app.gpxLibraryRepository,
                                     onBack = { navController.popBackStack() },
-                                    onUseRoute = { routeId ->
-                                        mainViewModel.setRouteToFollow(routeId)
+                                    onUseRoute = { routeId, thresholdMeters ->
+                                        mainViewModel.setRouteToFollow(routeId, thresholdMeters)
                                         navController.navigate(HomeRoute) {
                                             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                             launchSingleTop = true
