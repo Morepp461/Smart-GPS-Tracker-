@@ -75,8 +75,8 @@ fun SettingsScreen(
     onTtsSpeakOnPauseChange: (Boolean) -> Unit,
     onTestVoice: (TtsLanguage) -> Boolean,
     onDeleteAllData: () -> Unit,
-    onOpenGpxManager: () -> Unit,
-    onOpenWearables: () -> Unit,
+    onOpenGpxManager: () -> Unit = {},
+    onOpenWearables: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
